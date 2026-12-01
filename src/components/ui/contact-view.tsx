@@ -716,6 +716,34 @@ export function ContactView({
         }),
       });
 
+      if (response.status === 404) {
+        const subject = encodeURIComponent(`[Projet · ${selectedTopicLabel} · ${selectedFormatLabel}] — ${name.trim()}`);
+        const body = encodeURIComponent(
+          `Nom: ${name.trim()}\nE-mail: ${email.trim()}\nMétier: ${resolvedProfessionText}\nOrganisation: ${organization.trim() || "N/A"}\nSujet: ${selectedTopicLabel}\nFormat: ${selectedFormatLabel}\nHorizon: ${selectedTimelineLabel}\n\nMessage:\n${message.trim()}`
+        );
+        window.open(`mailto:${DIRECT_EMAIL}?subject=${subject}&body=${body}`, "_blank");
+        setName("");
+        setOrganization("");
+        setSelectedProfessionId("");
+        setCustomProfession("");
+        setIsProfessionOpen(false);
+        setEmail("");
+        setMessage("");
+        setHoneypot("");
+        setFocusedField(null);
+        setTouched({
+          name: false,
+          professionSelect: false,
+          professionCustom: false,
+          email: false,
+          message: false,
+        });
+        setSubmitAttempted(false);
+        setSubmitted(true);
+        setSubmitting(false);
+        return;
+      }
+
       if (!response.ok) {
         const errPayload = (await response.json().catch(() => ({}))) as {
           code?: string;
