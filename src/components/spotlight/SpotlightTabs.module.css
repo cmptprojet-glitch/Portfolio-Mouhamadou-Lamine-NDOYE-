@@ -1,0 +1,143 @@
+.root {
+  --u: clamp(0.48px, calc(min(100vw, 100svh) / 1080), 0.92px);
+  --stage: calc(1080 * var(--u));
+  --scene-scale: 1.15;
+
+  --font-sans: "Host Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+  --tab-size: calc(15.5 * var(--u));
+  --tab-weight: 500;
+  --tab-tracking: -0.013em;
+  --tab-ink: #9898a2;
+
+  /* Dark translucent obsidian glass bar adapted for transparent black background */
+  --bar-y: calc(510 * var(--u));
+  --bar-h: calc(62 * var(--u));
+  --bar-radius: calc(31 * var(--u));
+  --bar-glass: rgba(10, 10, 14, 0.66);
+  --bar-shadow:
+    0 var(--u) calc(3 * var(--u)) rgba(0, 0, 0, 0.55),
+    0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(0, 0, 0, 0.92);
+  --bar-rim: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.05)
+  );
+  --rim-width: var(--u);
+
+  --rimlight-y: calc(-1 * var(--u));
+  --rimlight-h: calc(2 * var(--u));
+  --rimlight-radius: calc(2 * var(--u));
+  --rimlight: radial-gradient(
+    closest-side,
+    rgba(255, 130, 92, 0.92),
+    rgba(242, 84, 45, 0)
+  );
+
+  --pill-y: calc(7 * var(--u));
+  --pill-h: calc(48 * var(--u));
+  --pill-radius: calc(24 * var(--u));
+  --active-glass: rgba(255, 255, 255, 0.13);
+  --active-shadow: 0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-10 * var(--u))
+    rgba(0, 0, 0, 0.78);
+  --active-rim: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0.06)
+  );
+  --active-spark: none;
+  --active-spark-inset: 18%;
+  --active-spark-blur: 0;
+  --hover-glass: rgba(255, 255, 255, 0.06);
+  --hover-ring: calc(1.2 * var(--u)) dashed rgba(255, 255, 255, 0.28);
+
+  --tab-pad: calc(19 * var(--u));
+  --tab-gap: calc(9 * var(--u));
+  --icon-size: calc(18 * var(--u));
+
+  --beam-y: calc(118 * var(--u));
+  --beam-w: calc(360 * var(--u));
+  --beam-h: calc(400 * var(--u));
+  --beam-blur: 0;
+  --floor-y: calc(556 * var(--u));
+  --floor-h: calc(60 * var(--u));
+  --floor-blur: calc(18 * var(--u));
+
+  --cursor-fill: #f5f5f7;
+  --cursor-ink: #0a0a0c;
+  --cursor-w: calc(22 * var(--u));
+  --cursor-h: calc(24 * var(--u));
+  --cursor-shadow: drop-shadow(
+    0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, 0.65)
+  );
+
+  --focus: #ff8660;
+  --focus-width: calc(2 * var(--u));
+  --focus-inset: calc(3 * var(--u)) calc(-4 * var(--u));
+  --focus-radius: calc(28 * var(--u));
+
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--font-sans);
+}
+
+:global(:root:not(.dark)) .root {
+  --tab-ink: #3f3f46;
+  --bar-glass: rgba(255, 255, 255, 0.84);
+  --bar-shadow:
+    0 var(--u) calc(3 * var(--u)) rgba(23, 23, 23, 0.1),
+    0 calc(16 * var(--u)) calc(40 * var(--u)) calc(-12 * var(--u)) rgba(23, 23, 23, 0.18);
+  --bar-rim: linear-gradient(
+    180deg,
+    rgba(23, 23, 23, 0.14),
+    rgba(23, 23, 23, 0.04)
+  );
+  --active-glass: rgba(23, 23, 23, 0.88);
+  --active-shadow: 0 calc(10 * var(--u)) calc(22 * var(--u)) calc(-10 * var(--u))
+    rgba(23, 23, 23, 0.35);
+  --active-rim: linear-gradient(
+    180deg,
+    rgba(255, 134, 96, 0.6),
+    rgba(23, 23, 23, 0.22)
+  );
+  --hover-glass: rgba(23, 23, 23, 0.08);
+  --hover-ring: calc(1.2 * var(--u)) dashed rgba(23, 23, 23, 0.25);
+  --cursor-fill: #171717;
+  --cursor-ink: #ffffff;
+  --cursor-shadow: drop-shadow(
+    0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(23, 23, 23, 0.28)
+  );
+}
+
+.stage {
+  position: absolute;
+  left: calc(50% - var(--stage) / 2);
+  bottom: calc(24px - 503 * var(--u));
+  width: var(--stage);
+  height: var(--stage);
+  pointer-events: none;
+}
+
+.scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--stage);
+  height: var(--stage);
+  transform-origin: calc(540 * var(--u)) calc(540 * var(--u));
+  transform: scale(var(--scene-scale));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.scene[data-ready] {
+  visibility: visible;
+}
+
+.retracted,
+.retracted * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

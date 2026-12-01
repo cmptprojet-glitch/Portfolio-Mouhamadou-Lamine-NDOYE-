@@ -1,0 +1,210 @@
+.bar {
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--bar-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--bar-h);
+  border-radius: var(--bar-radius);
+  background: var(--bar-glass);
+  box-shadow: var(--bar-shadow);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  pointer-events: auto;
+}
+
+.rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--rim-width);
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.barRim {
+  background: var(--bar-rim);
+}
+
+.rimlight {
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--rimlight-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--rimlight-h);
+  border-radius: var(--rimlight-radius);
+  pointer-events: none;
+  background: var(--rimlight);
+}
+
+.pill {
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--pill-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--pill-h);
+  border-radius: var(--pill-radius);
+  pointer-events: none;
+}
+
+.active {
+  background: var(--active-glass);
+  box-shadow: var(--active-shadow);
+}
+
+.active::before {
+  content: "";
+  position: absolute;
+  left: var(--active-spark-inset);
+  right: var(--active-spark-inset);
+  top: var(--rimlight-y);
+  height: var(--rimlight-h);
+  border-radius: var(--rimlight-radius);
+  background: var(--active-spark);
+  filter: blur(var(--active-spark-blur));
+}
+
+.activeRim {
+  background: var(--active-rim);
+}
+
+.caustic {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  border-radius: var(--pill-radius);
+  pointer-events: none;
+}
+
+.hover {
+  background: var(--hover-glass);
+  opacity: 0;
+}
+
+.hoverRim {
+  padding: 0;
+  border: var(--hover-ring);
+  -webkit-mask: none;
+  mask: none;
+}
+
+.tab {
+  --x: 0;
+  --w: 0;
+
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: 0;
+  width: calc(var(--w) * var(--u));
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--tab-pad);
+  font-size: var(--tab-size);
+  font-weight: var(--tab-weight);
+  letter-spacing: var(--tab-tracking);
+  white-space: nowrap;
+  color: var(--tab-ink);
+  overflow: visible;
+}
+
+.tabInner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tab-gap);
+}
+
+.pipPerch {
+  --pip-x: 0;
+  --pip-y: 0;
+  --pip-sx: 1;
+  --pip-sy: 1;
+  --pip-rot: 0deg;
+
+  position: absolute;
+  left: calc(var(--pip-x) * var(--u));
+  bottom: calc(100% - 7 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate3d(-50%, calc(var(--pip-y) * var(--u)), 0)
+    scale(var(--pip-sx), var(--pip-sy)) rotate(var(--pip-rot));
+  transform-origin: center bottom;
+  pointer-events: none;
+  z-index: 8;
+  will-change: transform, left;
+}
+
+.pipPerchHands {
+  margin-top: calc(-5 * var(--u));
+  position: relative;
+  z-index: 3;
+}
+
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+  filter: none !important;
+}
+
+.tab:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: var(--focus-inset);
+  border-radius: var(--focus-radius);
+  outline: var(--focus-width) solid var(--focus);
+  pointer-events: none;
+}
+
+.probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1080px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.probeTab {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 21px;
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.013em;
+  white-space: nowrap;
+}
+
+.probeIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}

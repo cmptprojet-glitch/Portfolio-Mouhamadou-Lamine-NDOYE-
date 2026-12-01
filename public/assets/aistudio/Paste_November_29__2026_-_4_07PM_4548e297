@@ -1,0 +1,1778 @@
+# spotlight tabs (Dots) — build prompt
+<!--⁠​‌​‌‌‌‌​‌‌​‌‌​‌‌‌‌​​​‌‌​​‌‌‌​‌​‌​‌‌​​‌‌​​​​​‌​‌‌⁠ uberdesigner prompt format v1 · spotlight-tabs · v1.0.0 · style dots -->
+
+## Goal
+You're building a single full-screen interactive UI piece: **a white tab bar whose active tab is an ink pill under a
+beam made of dots**. On a pale grey stage (`#e9e9eb`) with a white light at the top left, a faint coral glow at the
+bottom right and fine grey grain lies a flat white pill-shaped bar (62 px tall, fully rounded, no border, one soft
+shadow) with five tabs, each a Lucide icon and a label in Host Grotesk Medium: Overview, Projects, Library, Team,
+Settings. The active tab sits in a solid ink pill (`#111111`) and is lit: its label white, its icon coral
+(`#ff7a55`), no glow. Above it hangs a beam made of dots: a grid of 20 px points fixed to the stage, where the cone
+over the active tab switches dots on (small and faint at the top, growing to full size at the bar, coloured coral
+by row), nine rays that breathe at their own pace widen and narrow the cone's edges, dashed ghost rings mark the
+grid points just outside the cone, unlit points stay as small grey dots in a field that fades out around the beam,
+and 46 specks of dust drift up through it. The beam pools as a coral glow on the floor under the bar, runs as a thin
+coral line along the bar's top edge, and falls into the pill from its top edge.
+Hover a tab and a pale grey well with a dashed outline fades in under the pointer (and follows softly if you move to
+another tab). Click a tab and the active pill travels there on springs: one spring per edge, the edge in front
+stiffer, so the pill stretches as it goes and settles back. While the pill moves fast the beam focuses into a thin
+thread of ink-coloured dots, and follows the pill with its own lag, leaning into it; when the pill slows the dots
+turn coral and the beam blooms back into a cone with a flash of brighter coral, a swell of the dots and a pulse of
+light on the pill and the floor. Labels turn white as the ink pill passes over them. Left alone for 4 s, a demo
+cursor (an ink arrow with a white edge) takes over and plays a 10.6-second loop (Projects, Team, Library, Settings,
+Overview); it also plays from the start.
+The design is a 1080 × 1080 stage that scales to fit the window (it fills the window's shorter side) and stays
+centred; the scene on it (bar, beam, floor, cursor) is drawn at 1.45× around the stage's centre, and the backdrop and
+grain run on past the stage to the window's edges. No images: CSS, one canvas for the beam, inline SVG icons, Host
+Grotesk from Google Fonts. Match everything below exactly: layout, colours, layers, every motion number and the order
+of every calculation (the files below are given in full; copy them exactly).
+
+## Stack and setup
+- Vite + React 19 + TypeScript (strict). Plain CSS: one global tokens file plus CSS Modules per component. No CSS
+  framework, no animation library, no icon package, no other dependencies. Written against create-vite 9.3 (Vite
+  8.3.5, React 19.3.1, TypeScript 7.0.2); later minor versions are fine.
+- Browsers: any current Chrome, Edge, Safari or Firefox (the CSS uses `min()`, `calc()` with custom properties,
+  `mix-blend-mode` and `mask-composite`).
+- Create and run (create-vite 9 is interactive unless you pass `--no-interactive`):
+  ```bash
+  npm create vite@latest spotlight-tabs -- --template react-ts --no-interactive
+  cd spotlight-tabs
+  npm install
+  npm run dev
+  ```
+  `npm run dev` serves on Vite's default port (5173) unless you pass another.
+- Folder layout:
+  ```
+  index.html                          title, description, empty favicon, Google Fonts link
+  src/main.tsx                        renders <App /> in <StrictMode>, imports tokens.css then global.css
+  src/App.tsx                         renders <SpotlightTabs />
+  src/styles/tokens.css               every static design token                      (given below in full)
+  src/styles/global.css               reset, base and button styles                  (given below in full)
+  src/lib/math.ts                     clamp and lerp                                 (given below in full)
+  src/lib/geometry.ts                 the scene's measurements the frame loop needs  (given below in full)
+  src/lib/motion.ts                   every motion number                            (given below in full)
+  src/lib/palette.ts                  the colours that change every frame             (given below in full)
+  src/lib/tabs.ts                     the five tabs                                  (given below in full)
+  src/lib/beam.ts                     the beam, drawn as dots on a canvas             (given below in full)
+  src/lib/spotlight.ts                the state, stepped once per frame               (given below in full)
+  src/lib/controller.ts               font wait, measuring, input, frame loop, writes (given below in full)
+  src/components/SpotlightTabs.tsx    page, stage, scene, grain                      (given below in full, + .module.css)
+  src/components/Beam.tsx             the beam's canvas and the floor light          (given below in full, + .module.css)
+  src/components/TabBar.tsx           bar, rim light, pills, tabs, measuring copy    (given below in full, + .module.css)
+  src/components/Cursor.tsx           the demo's arrow cursor                        (given below in full, + .module.css)
+  src/components/icons.tsx            the five Lucide icons                          (given below in full)
+  ```
+  Every file in this layout is given below in full: copy them exactly.
+- Delete the scaffold's leftovers that aren't in this layout (`App.css`, `index.css`, `src/assets/`, the sample icons
+  in `public/`, and `public/` itself once it's empty). Replace the scaffold's `App.tsx` and `main.tsx` wholesale
+  (everything here uses named exports). Keep its `README.md`, `.gitignore`, `vite.config.ts` and lint config. The
+  scaffold's `tsconfig.app.json` has no `strict`: add `"strict": true` anywhere in its `compilerOptions`, and keep its other
+  settings (`verbatimModuleSyntax`, `noUnusedLocals`, `erasableSyntaxOnly`…; the given files already follow them).
+- Keep `<StrictMode>`. In development it mounts, unmounts and re-mounts the component: the controller below is
+  created in an effect and its cleanup cancels the frame loop and removes every listener, so there is only ever one
+  loop running.
+- **How the animation reaches the page.** React renders the structure once and never re-renders. `controller.ts`
+  steps the state every animation frame and writes the result straight to the DOM: positions and sizes as unitless
+  custom properties in design px (`--x`, `--w`) that the CSS multiplies by `--u`; opacity, `color`, `filter`,
+  `background`, `transform` and `display` as style properties; `aria-selected`, `tabindex` and `data-ready` as
+  attributes; and the beam on its canvas. Every style write is skipped when its value hasn't changed. Never set React
+  state per frame. The controller finds the elements by their `data-part` attribute, so keep the `data-part` names
+  exactly as given.
+
+`index.html` (replace the scaffold's). Keep the font link exactly as it is: it asks for weights 400 **and** 500 and
+`display=block`, so Google Fonts serves Host Grotesk's variable file and the text stays hidden until the face has
+loaded; a request for 500 alone serves a static cut whose letter widths could differ slightly, which would move the
+labels and the bar's width by fractions of a pixel. Only 500 is used.
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spotlight Tabs — Tab bar under a beam of dots</title>
+    <meta
+      name="description"
+      content="A white tab bar where the active tab is an ink pill under a beam of dots that thins as it travels and blooms coral on arrival."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&display=block" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+```
+
+`src/main.tsx`:
+```tsx
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App";
+import "./styles/tokens.css";
+import "./styles/global.css";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+```
+
+`src/App.tsx`:
+```tsx
+import { SpotlightTabs } from "./components/SpotlightTabs";
+
+export function App() {
+  return <SpotlightTabs />;
+}
+```
+
+## Design tokens
+**Scale.** All sizes are design px of the 1080 × 1080 stage. One design px is `--u`:
+`--u: calc(min(100vw, 100svh) / 1080)`, so the stage (`1080 × --u`) fills the window's shorter side. Every size in
+the CSS is written `calc(N * var(--u))`, except the measuring copy of the tabs (section 3), which is in plain px on
+purpose. The scene (beam, floor, bar, cursor) sits inside an element scaled `1.45×` around the stage's centre
+(`--scene-scale`), so its numbers are **scene px**: a point at scene x lands on the stage at `540 + (x − 540) × 1.45`
+(same for y). The bar's top at scene y 510 is at stage y 496.5.
+**Colour syntax.** Write colours exactly as given (`rgba(r, g, b, a)` with commas, hex where hex is given). The
+per-frame colours the controller writes are legacy `rgb(…)` / `rgba(…)` strings without spaces;
+keep them that way.
+
+`src/styles/tokens.css` (copy exactly):
+```css
+:root {
+  /* Scale: one design px of the 1080 × 1080 stage. The stage fills the window's shorter side. */
+  --u: calc(min(100vw, 100svh) / 1080);
+  --stage: calc(1080 * var(--u));
+  /* The scene (bar, beam, floor, cursor) is drawn at 1.45× around the stage's centre. */
+  --scene-scale: 1.45;
+
+  /* Type: Host Grotesk, nothing heavier than 500 */
+  --font-sans: "Host Grotesk", system-ui, sans-serif;
+  --tab-size: calc(15.5 * var(--u));
+  --tab-weight: 500;
+  --tab-tracking: -0.013em;
+  --tab-ink: #77777c;
+
+  /* Page: pale grey with a white light top-left and a faint coral glow bottom-right (on the page only, so the
+     stage shows no edge) */
+  --page: #e9e9eb;
+  --backdrop: radial-gradient(46% 36% at 74% 58%, rgba(255, 120, 90, 0.16), rgba(255, 120, 90, 0) 70%),
+    radial-gradient(60% 50% at 20% 8%, #f7f7f8, rgba(247, 247, 248, 0) 70%), var(--page);
+
+  /* Film grain over everything: a grey noise tile, overlay at 6% */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-tile: calc(200 * var(--u));
+  --grain-opacity: 0.06;
+
+  /* The bar: a flat white card pill, no border, one soft shadow */
+  --bar-y: calc(510 * var(--u));
+  --bar-h: calc(62 * var(--u));
+  --bar-radius: calc(31 * var(--u));
+  --bar-glass: #ffffff;
+  --bar-shadow: 0 var(--u) calc(2 * var(--u)) rgba(20, 20, 30, 0.04),
+    0 calc(12 * var(--u)) calc(32 * var(--u)) calc(-18 * var(--u)) rgba(20, 20, 30, 0.14);
+  --bar-rim: none;
+  --rim-width: var(--u);
+
+  /* The accent line on the bar's top edge, under the dots */
+  --rimlight-y: calc(-1 * var(--u));
+  --rimlight-h: calc(2 * var(--u));
+  --rimlight-radius: calc(2 * var(--u));
+  --rimlight: radial-gradient(closest-side, rgba(242, 84, 45, 0.85), rgba(242, 84, 45, 0));
+
+  /* Pills: the ink pill on the active tab, and the grey well with a dashed ring under the pointer */
+  --pill-y: calc(7 * var(--u));
+  --pill-h: calc(48 * var(--u));
+  --pill-radius: calc(24 * var(--u));
+  --active-glass: #111111;
+  --active-shadow: 0 calc(12 * var(--u)) calc(24 * var(--u)) calc(-10 * var(--u)) rgba(0, 0, 0, 0.4);
+  --active-rim: none;
+  --active-spark: none;
+  --active-spark-inset: 18%;
+  --active-spark-blur: 0;
+  --hover-glass: #f3f3f4;
+  --hover-ring: calc(1.2 * var(--u)) dashed rgba(17, 17, 17, 0.26);
+
+  /* Tabs */
+  --tab-pad: calc(21 * var(--u));
+  --tab-gap: calc(10 * var(--u));
+  --icon-size: calc(18 * var(--u));
+
+  /* The beam (a 360 × 400 canvas of dots whose bottom edge sits 8 px inside the bar) and the coral glow on the floor */
+  --beam-y: calc(118 * var(--u));
+  --beam-w: calc(360 * var(--u));
+  --beam-h: calc(400 * var(--u));
+  --beam-blur: 0;
+  --floor-y: calc(556 * var(--u));
+  --floor-h: calc(60 * var(--u));
+  --floor-blur: calc(18 * var(--u));
+
+  /* The demo cursor: an ink arrow with a white edge */
+  --cursor-fill: #111;
+  --cursor-ink: #fff;
+  --cursor-w: calc(22 * var(--u));
+  --cursor-h: calc(24 * var(--u));
+  --cursor-shadow: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(20, 20, 30, 0.22));
+
+  /* Keyboard focus: the ink ring */
+  --focus: #111;
+  --focus-width: calc(2 * var(--u));
+  --focus-inset: calc(3 * var(--u)) calc(-4 * var(--u));
+  --focus-radius: calc(28 * var(--u));
+}
+```
+
+`src/styles/global.css` (copy exactly). The `button` rules strip the browser's button look so the tabs render exactly
+like plain boxes:
+```css
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--page);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+```
+
+## Assets
+No images, videos or icon files. Every surface is a CSS colour, gradient or shadow; the beam is drawn on a canvas; the film
+grain is an inline SVG (`feTurbulence` noise turned grey with an `feColorMatrix`, a 200-px tile, in `--grain`); the
+five tab icons are Lucide's (lucide.dev, ISC License) as inline SVG in `icons.tsx`; the demo's arrow cursor is an
+inline SVG in `Cursor.tsx`.
+Font: Host Grotesk from Google Fonts (SIL Open Font License), linked in `index.html` (see the note there). The
+controller waits for Host Grotesk Medium before it measures the tabs and starts (at most 3 s; after that it goes on
+with the fallback font), and the scene stays hidden until its first frame. The tabs are measured once: if Host
+Grotesk only arrives after those 3 s, the bar keeps the fallback font's widths until the page is reloaded.
+
+## Layout — section by section
+Paint order, back to front: the page's backdrop (the stage paints nothing of its own); the scene: the beam's canvas,
+the floor light, the bar (its rim light, the hover pill with its dashed outline, the active pill with its caustic
+light, the tabs, and an invisible measuring copy of the tabs), the demo cursor; then the film grain over
+everything. (The bar's rim, the active pill's rim and its top spark exist as elements but are switched off by their
+tokens: `--bar-rim`, `--active-rim` and `--active-spark` are `none`.) Scene coordinates are scene px (before the 1.45× scale), and the bar's parts are measured from the bar's
+own left edge. A position "at (x, y)" is a box's top-left corner.
+
+### 1. Page, stage, scene and grain (`SpotlightTabs.tsx`)
+- `<main>` (`.page`) is fixed over the whole window, isolated (its own blending group), and paints the backdrop in
+  three layers, top to bottom: a white-grey light `radial-gradient(60% 50% at 20% 8%, #f7f7f8, rgba(247, 247, 248, 0)
+  70%)` at the top left; a coral glow `radial-gradient(46% 36% at 74% 58%, rgba(255, 120, 90, 0.16), rgba(255, 120,
+  90, 0) 70%)` at the lower right; and the flat page colour `#e9e9eb`. The sizes are percentages of the window, so
+  the lights belong to the page and the page alone.
+- The **stage** is the 1080 × 1080 square centred in the window; it paints nothing and does **not** clip (on a tall
+  window the beam's top, which starts above the stage, stays visible). It must not repeat the backdrop, or its edge
+  would show on wide and tall windows.
+- The **scene** fills the stage and is scaled `1.45` around (540, 540). It is `visibility: hidden` until the
+  controller has drawn its first frame (`data-ready`).
+- The **grain** covers the window: it's a child of the stage reaching 2000 design px past it on every side (2000 is
+  a multiple of the 200-px tile, so the tiles stay lined up with the stage; that covers windows up to about 4.7:1),
+  `opacity: 0.06`, `mix-blend-mode: overlay`. Its tile is grey noise (`feTurbulence`, base frequency .9, 2 octaves,
+  recoloured by an `feColorMatrix` to mid-grey `.5` with alpha `.7 × noise`).
+```tsx
+import { useEffect, useRef } from "react";
+import { mountSpotlightTabs } from "../lib/controller";
+import { Beam } from "./Beam";
+import { Cursor } from "./Cursor";
+import { TabBar } from "./TabBar";
+import styles from "./SpotlightTabs.module.css";
+
+// The page: the backdrop, the 1080 × 1080 stage in the middle of it, the scene (beam, bar, demo cursor) drawn at
+// 1.45× around the stage's centre, and the film grain over everything. The scene shows from its first frame.
+
+export function SpotlightTabs() {
+  const sceneRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    return mountSpotlightTabs(scene);
+  }, []);
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.stage}>
+        <div ref={sceneRef} className={styles.scene}>
+          <Beam />
+          <TabBar />
+          <Cursor />
+        </div>
+        <div className={styles.grain} />
+      </div>
+    </main>
+  );
+}
+```
+```css
+.page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--backdrop);
+}
+
+.stage {
+  position: absolute;
+  left: calc(50% - var(--stage) / 2);
+  top: calc(50% - var(--stage) / 2);
+  width: var(--stage);
+  height: var(--stage);
+  /* the lights live on the page only: their sizes are in % of the window, so the stage must not repeat them */
+}
+
+.scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--stage);
+  height: var(--stage);
+  transform-origin: calc(540 * var(--u)) calc(540 * var(--u));
+  transform: scale(var(--scene-scale));
+  visibility: hidden;
+}
+
+.scene[data-ready] {
+  visibility: visible;
+}
+
+/* The grain runs on past the stage to the window's edges; its 200-px tiles stay lined up with the stage. */
+.grain {
+  position: absolute;
+  inset: calc(-2000 * var(--u));
+  background-image: var(--grain);
+  background-size: var(--grain-tile) var(--grain-tile);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+```
+
+### 2. The beam and the floor light (`Beam.tsx`)
+- The **beam** is a 360 × 400 design-px canvas (its bitmap is 3× that, 1080 × 1200, so the dots stay sharp; the
+  context is scaled by 3 at the start of every frame) at scene y 118, so its bottom edge (scene y 518) sits 8 px
+  inside the bar's top. Its left edge is written every frame (`--x` = the beam's centre − 180). It has no blur and no
+  blend mode, and the element itself stays upright and fully opaque: the controller still writes a `skewX` and an
+  opacity to it, and the CSS overrides both with `transform: none !important` and `opacity: 1 !important`, because
+  the lean and the dimming are drawn inside the canvas instead (the dots sit on a grid fixed to the stage).
+- The **floor light** is an ellipse at scene y 556, 60 tall, `blur(18px)`, normal blend (no `mix-blend-mode`), a coral
+  glow; its left edge, width and colour are written every frame (centred under the beam, 1.2 × the pill's width).
+- What the canvas holds is in "The beam, frame by frame" under Motion.
+```tsx
+import { BEAM_RES } from "../lib/beam";
+import { BEAM_H, BEAM_W } from "../lib/geometry";
+import styles from "./Beam.module.css";
+
+// The beam of light over the active tab (a canvas, redrawn every frame) and the pool of light it makes on the floor
+// under the bar. The controller places both every frame.
+
+export function Beam() {
+  return (
+    <>
+      <canvas data-part="beam" className={styles.beam} width={BEAM_W * BEAM_RES} height={BEAM_H * BEAM_RES} aria-hidden="true" />
+      <div data-part="floor" className={styles.floor} />
+    </>
+  );
+}
+```
+```css
+.beam {
+  /* Written every frame (design px): the canvas's left edge; its opacity and tilt are written directly. */
+  --x: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--beam-y);
+  width: var(--beam-w);
+  height: var(--beam-h);
+  pointer-events: none;
+  /* The dots sit on a grid fixed to the stage: the lean and the dimming the controller writes are drawn inside the
+     canvas instead (lib/beam.ts), so the element itself stays upright and opaque. */
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+.floor {
+  /* Written every frame (design px); its colour is written directly. */
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--floor-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--floor-h);
+  border-radius: 50%;
+  filter: blur(var(--floor-blur));
+  pointer-events: none;
+}
+```
+
+### 3. The bar, the pills and the tabs (`TabBar.tsx`)
+- **Layout from the labels.** The tabs are laid out left to right from x 6 in the bar with a 2-px gap, each as wide
+  as its content: 21 px padding, an 18-px icon, a 10-px gap, the label (Host Grotesk 500, 15.5 px, `-0.013em` tracking).
+  The bar ends 6 px after the last tab (the 2-px gap after it, plus 4), as it starts 6 px before the first, and is
+  centred on the stage (left = 540 − width / 2). The widths
+  come from the **measuring copy**: the same tabs at the design's own size in plain px (`.probeTab`), invisible,
+  read with `offsetWidth` (whole px) on the first frame. Because it's measured at design size, the layout is the same
+  at every window size. With Host Grotesk loaded the bar comes out about 2% narrower than a bar set in a typical grotesque at the same size
+  (around 630 px wide, centred on scene x 540); measure rather than assume (±1 px per tab is fine if your font
+  rendering differs).
+- **The bar**: at scene y 510, 62 tall, radius 31; a flat white fill (`#ffffff`), no border and no rim, and one soft
+  shadow made of two layers: `0 1 2`, `rgba(20, 20, 30, 0.04)` and `0 12 32 −18`, `rgba(20, 20, 30, 0.14)`.
+- **The rim light**: a 2-px line on the bar's top edge (from y −1), `radial-gradient(closest-side)` of
+  `rgba(242, 84, 45, 0.85)` fading to `rgba(242, 84, 45, 0)`; centred under the beam; its width and opacity follow
+  the beam's focus. The dots are drawn over it.
+- **Pills** (both 48 tall at y 7, radius 24, placed and sized every frame): the **hover pill** is a grey well
+  `#f3f3f4` with a dashed outline all round, `1.2 px dashed rgba(17, 17, 17, 0.26)` (a plain border on the ring
+  element, no gradient or mask), opacity 0 until hovered. The **active pill** is solid ink `#111111` with one drop
+  shadow (`0 12 24 −10`, black 40%), no rim and no spark; and the **caustic**, a coral flash falling into it from its
+  top centre, whose strength is written every frame.
+- **Tabs** are `<button role="tab">` in a `role="tablist"` (label "Sections"), 62 tall, label colour `#77777c` at
+  rest; the controller writes their colour, their icon's colour, `aria-selected` and a roving `tabindex`
+  (only the active tab is in the Tab order). Keyboard focus shows a 2-px ink (`#111`) ring 3 px inside the bar's top
+  and bottom and 4 px outside the tab's sides, radius 28, on `:focus-visible` only.
+```tsx
+import { TABS } from "../lib/tabs";
+import { Icon } from "./icons";
+import styles from "./TabBar.module.css";
+
+// The bar: the light line on its rim, its rim, the hover pill, the ink active pill (with the light
+// that falls into it), and the five tabs. A hidden copy of the tabs at the design's own size is what the controller
+// measures to lay them out, so the layout is the same at every window size.
+
+export function TabBar() {
+  return (
+    <div data-part="bar" className={styles.bar}>
+      <div data-part="rimlight" className={styles.rimlight} />
+      <div className={`${styles.rim} ${styles.barRim}`} />
+      <div data-part="hover" className={`${styles.pill} ${styles.hover}`}>
+        <div className={`${styles.rim} ${styles.hoverRim}`} />
+      </div>
+      <div data-part="active" className={`${styles.pill} ${styles.active}`}>
+        <div data-part="caustic" className={styles.caustic} />
+        <div className={`${styles.rim} ${styles.activeRim}`} />
+      </div>
+      <div data-part="tablist" role="tablist" aria-label="Sections">
+        {TABS.map(({ icon, label }, i) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            data-part="tab"
+            className={styles.tab}
+            aria-selected={i === 0}
+            tabIndex={i === 0 ? 0 : -1}
+          >
+            <Icon name={icon} className={styles.icon} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <div className={styles.probe} aria-hidden="true">
+        {TABS.map(({ label }) => (
+          <div key={label} data-part="probe" className={styles.probeTab}>
+            <span className={styles.probeIcon} />
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+```
+```css
+.bar {
+  /* Set once the tabs are measured (design px): the bar's left edge on the stage and its width. */
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--bar-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--bar-h);
+  border-radius: var(--bar-radius);
+  background: var(--bar-glass);
+  box-shadow: var(--bar-shadow);
+}
+
+/* A 1-px ring painted with a gradient: the background shows only in the padding, the content box is masked out. */
+.rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--rim-width);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.barRim {
+  background: var(--bar-rim);
+}
+
+.rimlight {
+  /* Written every frame (design px, along the bar); its opacity is written directly. */
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--rimlight-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--rimlight-h);
+  border-radius: var(--rimlight-radius);
+  pointer-events: none;
+  background: var(--rimlight);
+}
+
+.pill {
+  /* Written every frame (design px, along the bar). */
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: var(--pill-y);
+  width: calc(var(--w) * var(--u));
+  height: var(--pill-h);
+  border-radius: var(--pill-radius);
+}
+
+.active {
+  background: var(--active-glass);
+  box-shadow: var(--active-shadow);
+}
+
+/* a spark on the active pill's top edge (off in this look: --active-spark is none) */
+.active::before {
+  content: "";
+  position: absolute;
+  left: var(--active-spark-inset);
+  right: var(--active-spark-inset);
+  top: var(--rimlight-y);
+  height: var(--rimlight-h);
+  border-radius: var(--rimlight-radius);
+  background: var(--active-spark);
+  filter: blur(var(--active-spark-blur));
+}
+
+.activeRim {
+  background: var(--active-rim);
+}
+
+/* the light that falls into the active pill from above (its colour is written every frame) */
+.caustic {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  border-radius: var(--pill-radius);
+  pointer-events: none;
+}
+
+.hover {
+  background: var(--hover-glass);
+  opacity: 0;
+}
+
+/* the dashed ring of the hover well, not a masked gradient rim */
+.hoverRim {
+  padding: 0;
+  border: var(--hover-ring);
+  -webkit-mask: none;
+  mask: none;
+}
+
+.tab {
+  /* Set once the tabs are measured (design px, along the bar); the colour is written every frame. */
+  --x: 0;
+  --w: 0;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: 0;
+  width: calc(var(--w) * var(--u));
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--tab-gap);
+  padding: 0 var(--tab-pad);
+  font-size: var(--tab-size);
+  font-weight: var(--tab-weight);
+  letter-spacing: var(--tab-tracking);
+  white-space: nowrap;
+  color: var(--tab-ink);
+}
+
+.icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+  /* no glows in this look: the controller's drop-shadow is switched off */
+  filter: none !important;
+}
+
+.tab:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: var(--focus-inset);
+  border-radius: var(--focus-radius);
+  outline: var(--focus-width) solid var(--focus);
+  pointer-events: none;
+}
+
+/* What the controller measures: the tabs at the design's own size (px, not --u), never shown. */
+.probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1080px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.probeTab {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 21px;
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.013em;
+  white-space: nowrap;
+}
+
+.probeIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+```
+`src/components/icons.tsx` (Lucide's paths, verbatim):
+```tsx
+import type { ReactNode } from "react";
+import type { IconName } from "../lib/tabs";
+
+// The tab icons: Lucide (lucide.dev, ISC), 24-unit grid, drawn in the tab's colour.
+
+const PATHS: Record<IconName, ReactNode> = {
+  "layout-grid": (
+    <>
+      <rect width="7" height="7" x="3" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="14" rx="1" />
+      <rect width="7" height="7" x="3" y="14" rx="1" />
+    </>
+  ),
+  "folder-open": (
+    <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
+  ),
+  library: (
+    <>
+      <path d="m16 6 4 14" />
+      <path d="M12 6v14" />
+      <path d="M8 8v12" />
+      <path d="M4 4v16" />
+    </>
+  ),
+  users: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  "settings-2": (
+    <>
+      <path d="M20 7h-9" />
+      <path d="M14 17H5" />
+      <circle cx="17" cy="17" r="3" />
+      <circle cx="7" cy="7" r="3" />
+    </>
+  ),
+};
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      data-part="icon"
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+```
+
+### 4. The demo cursor (`Cursor.tsx`)
+A 22 × 24 arrow: ink fill (`#111`) with a white (`#fff`) 1.6-px edge, round joins, and a soft drop shadow (`0 2 3`,
+`rgba(20, 20, 30, 0.22)`). The arrow's path is a 32-unit drawing placed at 0.75× with `translate(3.5 1.375)`, so its
+tip lands on the point the cursor aims with (its hotspot): 8 px right and 4 px down from the drawing's top-left
+corner. It's in the scene (so it's drawn at 1.45× too). It shows only while the demo plays, and shrinks to 90% while it "clicks".
+```tsx
+import styles from "./Cursor.module.css";
+
+// The demo's cursor: an ink arrow with a white edge. It shows only while the demo plays; the controller moves and presses it.
+
+export function Cursor() {
+  return (
+    <svg data-part="cursor" className={styles.cursor} viewBox="0 0 22 24" aria-hidden="true">
+      {/* an arrow (32-unit drawing) at 0.75×, its tip on the old fingertip (8, 4) */}
+      <path
+        className={styles.hand}
+        transform="translate(3.5 1.375) scale(0.75)"
+        d="M6 3.5v21l5.6-5.2 3.6 8.2 3.6-1.6-3.6-8h7.6z"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+```
+```css
+.cursor {
+  /* Written every frame (design px): the drawing's top-left corner; its press (scale) is written directly. */
+  --x: 760;
+  --y: 700;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  width: var(--cursor-w);
+  height: var(--cursor-h);
+  pointer-events: none;
+  filter: var(--cursor-shadow);
+}
+
+.hand {
+  fill: var(--cursor-fill);
+  stroke: var(--cursor-ink);
+}
+```
+
+### 5. Phones and other screens
+Nothing changes but the scale. On a phone in portrait the stage is the screen's width (390 × 390 on a 390 × 844
+phone, centred vertically), so the bar is about 338 px wide; the backdrop and grain run on above and below, and the
+top of the beam rises above the stage into the backdrop. On a wide desktop the stage is the window's height, centred.
+No scrolling at any size. Taps work like clicks (a tap also counts as a hover for the moment the finger is down).
+
+## Motion
+### What moves, and what drives it
+The state (`spotlight.ts`) is stepped once per animation frame with `T` = the frame timestamp in seconds
+(`now / 1000`, straight from `requestAnimationFrame`); the demo loop counts from the first frame. The frame step is
+the time since the last frame, capped at 0.04 s (1/60 s on the first frame). Springs are stepped with semi-implicit
+Euler (velocity first, then position), once per frame, so they are frame-rate dependent: that's intended.
+| Behaviour | Trigger | What happens |
+|---|---|---|
+| Demo | from the start, and whenever nobody has hovered, clicked or pressed a key for 4 s | loop phase `t = (T − start) % 10.6`. The cursor rests at scene (760, 700) until 0.6 s, then glides to a tab (62% along it, y 548) and clicks it: Projects 0.6 → click 1.3, Team 2.6 → 3.2, Library 4.6 → 5.1, Settings 6.5 → 7.0, Overview 8.6 → 9.1. It eases at rate 5.5/s (`cx += (target − cx) × min(1, dt × 5.5)`), so it glides past other tabs on the way (they show the hover pill too). A click fires once within 0.2 s of its time and the cursor shows pressed for 0.16 s; clicks re-arm in the loop's first 0.05 s. While the demo plays, the hovered tab is the one under its fingertip (scene y between 512 and 570) |
+| Hand-back | 4 s after the last hover, click or key | the demo resumes at its own phase (it may glide or click at once). Only entering a tab counts as a hover: a pointer resting on a tab for 4 s is taken over by the demo too (its cursor and hover replace yours), and moving the pointer off a tab doesn't count as input. Keep this behaviour |
+| Hover | the pointer enters a tab (`pointerenter`) | that tab is hovered (and the demo holds off); leaving it (`pointerleave`) un-hovers. The hover pill shows only on a hovered tab that isn't active |
+| Select | click (or Enter / Space) on a tab; ←/→ (wrapping), Home, End in the tab list | the active tab changes (and focus follows the arrow keys); the pill's leading edge is the side it moves towards |
+| Active pill | the active tab | two springs, left and right edge. Stiffness eases (rate 6/s) towards 230 for the leading edge and 150 for the trailing one (both start at 300), damping stays critical (`c = 2√k`, set every frame before the step). Overview → Projects: the pill is within 2 px by about 0.5 s, narrowing a little in motion (137 → 126 px) and settling at 130 |
+| Hover pill | the hovered tab | springs k 420 / c 36 per edge (only stepped while a non-active tab is hovered, so it slides from where it last was), opacity spring k 200 / c 26 towards 1 or 0 |
+| Beam focus | the pill's edge speed | `speed = |vL| + |vR|` (design px/s). Above 35 the focus springs (k 90, c 17) to 0.12, else to 1; clamped to 0 … 1.25. Overview → Projects: down to about 0.15 at 0.47 s after the click, back over 0.75 at 0.72 s (the bloom), 0.95 by 0.9 s |
+| Bloom | the focus rises past 0.75 | a pulse of 1 that decays to 12% per second (`pulse × 0.12^dt`); it can fire again once the focus has dropped below 0.4 |
+| Beam position | the pill's centre | follows at rate 9/s; its lean eases at 6/s towards −0.05° per px of lag, clamped to ±10° (about −1.4° at most on a one-tab move). The canvas element is not skewed: its centre `BM` and its lean are passed to `drawBeam`, which draws the cone leaning over the fixed grid |
+| Beam opacity | focus `f` (clamped 0 … 1) | the controller still writes 0.45 + 0.55 f to the canvas, but the CSS pins it at 1 (`!important`); the dimming is not used. The thread reads through its ink colour and narrow width instead |
+| Rim light | focus, pulse | width = pill width × (0.3 + 0.6 f), opacity 0.35 + 0.65 f, centred on the beam |
+| Floor light | focus, pulse | 1.2 × the pill's width, coral `rgba(255,120,90, a)`, alpha 0.12 + 0.14 f + 0.2 pulse (3 decimals) |
+| Caustic | focus, pulse | `radial-gradient(60% 90% at 50% 0%, rgba(255,122,85, 0.1 f + 0.18 pulse), transparent 70%)`: a coral flash in the ink pill |
+| Tab light | each frame | `lit` eases at 9/s to 1 on the active tab, 0 elsewhere. A tab is covered by `clamp(1 − |its centre − pill centre| / (0.7 × its width))`. A label turns white only once the ink pill really covers the tab (the bar is white): `over` = the share of the tab's width under the pill, `gate = clamp((over − 0.55) / 0.4)`. Label: `v = max(max(0.6 × cover, lit) × gate, 0.35 if hovered and not active)` mixes `119,119,124` → `255,255,255`; when the hover term wins it mixes `119,119,124` → `17,17,17` (ink) instead. Icon: above lit 0.02 it mixes `119,119,124` → `255,122,85` by `lit × gate` (else it takes the label's colour). The icon's drop-shadow is written but the CSS switches it off (`filter: none !important`): no glows |
+
+### The beam, frame by frame (`beam.ts`)
+The canvas is cleared and redrawn every frame from `T`, the pill's width `w`, the focus `f` (clamped to 0 … 1), the
+pulse, the beam's centre on the stage `bm` and its lean `tilt` (deg). The context is scaled by 3 first (`BEAM_RES`).
+The cone's top width is `4 + 6f` and its foot width `lerp(14, 0.95 w, f)`, so at `f` = 1 it spans 95% of the pill
+and at low `f` it's a 14-px sliver; it leans by `tan(tilt)` per px of height from the bar upward.
+**The grid.** Dots sit on a 20-px grid fixed to the stage (columns at stage x = 540 + k × 20, so they stay put while
+the canvas travels), in rows every 20 px up from y 378 of the canvas (14 px above the bar's top edge). A grid point
+is *lit* by how far inside the cone it is: `clamp((half-width − |dx| ) / 9)`, where the half-width is the cone's
+half-width at that height (plus half a pitch), widened or narrowed by the rays: nine **rays** spread across 36% of
+the foot, each with a random strength, phase and breathing speed (`0.55 + 0.45 sin(T s + p)`), weight the cone's edge
+by their closeness to the point (`1 / (1 + distance / 14)`), mixing the width factor between 1 and `0.82 + 0.36 ×
+breath` by `f`.
+**Lit dots** (lit ≥ 0.45) are filled circles whose radius grows from 1.9 at the top to 6.1 at the foot
+(`lerp(1.9, 6.1, (y/400)^1.5)`), scaled 0.72 → 1 by how lit they are and swollen 12% by the pulse. Their colour is ink
+`17,17,17` while the beam is thin and coral once it is focused: `hot = smoothstep((f − 0.5) / 0.3)`; the coral runs
+from `248,120,84` at the top to `232,70,34` at the foot by height, and goes to `255,122,85` on the arrival pulse.
+Their alpha is `lerp(0.25, 1, rise) × side`, where `rise = smoothstep((y/400 − 0.08) / 0.4)` fades the top and
+`side = smoothstep((180 − 8 − |x − 180|) / 60)` fades the field towards the canvas's sides.
+**Unlit points** are small grey dots, radius 1.5, `rgba(200,200,206, rise × side)`. At the cone's edge (lit between
+0.02 and 0.45, where the row's dot is bigger than 3.2 px) a **ghost ring** surrounds the point: radius equal to the
+lit dot's, 1.2 px wide, dashed 2 / 2.4, colour `rgba(17,17,17, 0.34 × smoothstep(lit / 0.45 + 0.35) × rise × side ×
+hot)`.
+**Dust**: 46 specks rise through the cone (`y = (y0 − T v) mod 1`), drifting ±3 px sideways and following the lean,
+brighter towards the foot, twinkling at `sin(2T + p)` and scaled by `f`; they take the ink-to-coral colour (ink →
+`232,70,34` by `hot`). The rays' widths, strengths, phases and speeds and the dust's positions, sizes, speeds and
+phases are random, picked once per page load with `Math.random()` in the order the code gives (dust first, then
+rays). Several alpha strings are written at full precision and some with `toFixed(3)`: keep each as given.
+
+### `src/lib/math.ts` (copy exactly)
+```ts
+export const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+```
+
+### `src/lib/geometry.ts` (copy exactly)
+```ts
+// The scene's measurements in design px (the 1080 × 1080 stage, before the scene's 1.45× scale). The CSS side of
+// these is in tokens.css; these are the ones the frame loop needs.
+
+/** The stage's centre, on both axes. The bar is centred on it. */
+export const CENTER = 540;
+
+/** Where the first tab starts inside the bar, the gap after each tab, and what the bar adds after the last tab's gap
+ *  (so the bar ends 6 px after the last tab, as it starts 6 px before the first). */
+export const TAB_START = 6;
+export const TAB_GAP = 2;
+export const BAR_END = 4;
+
+/** The beam's canvas: its bitmap size (also its size in design px). */
+export const BEAM_W = 360;
+export const BEAM_H = 400;
+
+/** The demo cursor: where it rests, the height it points at on the bar, how far along a tab it points (0–1), and
+ *  the band (top and bottom, in stage y) in which it counts as over the bar. */
+export const CURSOR_REST_X = 760;
+export const CURSOR_REST_Y = 700;
+export const CURSOR_ON_BAR_Y = 548;
+export const CURSOR_ON_TAB = 0.62;
+export const CURSOR_HIT_TOP = 512;
+export const CURSOR_HIT_BOTTOM = 570;
+/** The fingertip inside the 22 × 24 cursor drawing. */
+export const CURSOR_TIP_X = 8;
+export const CURSOR_TIP_Y = 4;
+```
+
+### `src/lib/motion.ts` (copy exactly)
+```ts
+// Every motion number. Times in seconds, springs as stiffness k and damping c (per unit mass), stepped once per
+// animation frame with semi-implicit Euler.
+
+/** The first frame's step, and the longest step a slow frame may take. */
+export const DT_FIRST = 1 / 60;
+export const DT_MAX = 0.04;
+
+/** The demo: [time in the loop, tab, click]. The cursor glides to a tab, then clicks it. */
+export const DEMO: readonly (readonly [number, number, 0 | 1])[] = [
+  [0.6, 1, 0],
+  [1.3, 1, 1],
+  [2.6, 3, 0],
+  [3.2, 3, 1],
+  [4.6, 2, 0],
+  [5.1, 2, 1],
+  [6.5, 4, 0],
+  [7.0, 4, 1],
+  [8.6, 0, 0],
+  [9.1, 0, 1],
+];
+export const LOOP = 10.6;
+/** The loop's clicks re-arm in its first 0.05 s; a click fires within 0.2 s of its time; the press shows 0.16 s. */
+export const LOOP_REARM = 0.05;
+export const CLICK_WINDOW = 0.2;
+export const PRESS = 0.16;
+export const CURSOR_PRESSED = 0.9;
+/** The cursor eases towards its target at this rate (per s). */
+export const CURSOR_RATE = 5.5;
+/** A hover, click or key press holds the demo off this long. */
+export const HAND_BACK = 4;
+
+/** The active pill: one spring per edge. The edge in front (the one the pill is moving towards) is stiffer, so it
+ *  runs ahead and the pill stretches, then the trailing edge catches up. Both start at stiffness PILL_K0 and ease
+ *  to their values at PILL_K_RATE, and stay critically damped (c = 2√k × PILL_DAMPING) all the way. */
+export const PILL_K0 = 300;
+export const PILL_K_LEAD = 230;
+export const PILL_K_TRAIL = 150;
+export const PILL_K_RATE = 6;
+export const PILL_DAMPING = 1.0;
+
+/** The hover pill's edges, and its fade in and out. */
+export const HOVER_K = 420;
+export const HOVER_C = 36;
+export const FADE_K = 200;
+export const FADE_C = 26;
+
+/** The beam's focus (1 = an open cone, lower = a thin thread): when the pill's edges move faster than SPEED_THIN
+ *  together (design px/s), it springs to FOCUS_THIN, otherwise back to 1, and may overshoot to FOCUS_MAX. */
+export const SPEED_THIN = 35;
+export const FOCUS_THIN = 0.12;
+export const FOCUS_K = 90;
+export const FOCUS_C = 17;
+export const FOCUS_MAX = 1.25;
+/** On the way back up past BLOOM the beam blooms (a pulse of light that decays to PULSE_DECAY per second); it can
+ *  bloom again once it has dropped under REARM. */
+export const BLOOM = 0.75;
+export const REARM = 0.4;
+export const PULSE_DECAY = 0.12;
+
+/** The beam follows the pill's centre at this rate, and leans into its own lag (deg per design px, up to TILT_MAX). */
+export const FOLLOW_RATE = 9;
+export const TILT_RATE = 6;
+export const TILT = -0.05;
+export const TILT_MAX = 10;
+
+/** What the focus does to the beam's opacity, the rim light's width (× the pill's width) and its opacity. */
+export const BEAM_OPACITY: readonly [number, number] = [0.45, 1];
+export const RIM_WIDTH: readonly [number, number] = [0.3, 0.9];
+export const RIM_OPACITY = 0.35;
+export const RIM_OPACITY_GAIN = 0.65;
+/** The pool of light on the floor: × the pill's width, and its alpha from the focus and the pulse. */
+export const FLOOR_LEFT = 0.6;
+export const FLOOR_WIDTH = 1.2;
+export const FLOOR_ALPHA = 0.12;
+export const FLOOR_FOCUS = 0.14;
+export const FLOOR_PULSE = 0.2;
+/** The light inside the active pill, from its top edge. */
+export const CAUSTIC_FOCUS = 0.1;
+export const CAUSTIC_PULSE = 0.18;
+
+/** Tabs light up as the pill passes over them and stay lit while active (rate per s). A tab is covered when the
+ *  pill's centre is within COVER_SPAN of its width from its own centre; covering lights it to COVER at most, a hover
+ *  to HOVER_LIT. The icon takes its own colour above ICON_ON and glows above GLOW_ON (GLOW px, GLOW_ALPHA). */
+export const LIT_RATE = 9;
+export const COVER_SPAN = 0.7;
+export const COVER = 0.6;
+export const HOVER_LIT = 0.35;
+export const ICON_ON = 0.02;
+export const GLOW_ON = 0.05;
+export const GLOW = 7;
+export const GLOW_ALPHA = 0.55;
+```
+
+### `src/lib/palette.ts` (copy exactly)
+```ts
+// The colours written every frame (the static ones are in tokens.css), as RGB channels.
+
+export type RGB = readonly [number, number, number];
+
+/** A tab's label from grey to white on the ink pill, to ink under the pointer, and its icon to the soft accent once
+ *  the tab is active. */
+export const TAB_DIM: RGB = [119, 119, 124];
+export const TAB_LIT: RGB = [255, 255, 255];
+export const TAB_HOVER: RGB = [17, 17, 17];
+export const ICON_LIT: RGB = [255, 122, 85];
+/** The icon's glow (switched off in CSS: this look has no glows). */
+export const ICON_GLOW = "255,122,85";
+/** The coral glow on the floor, and the accent flash in the ink pill. */
+export const FLOOR = "255,120,90";
+export const CAUSTIC = "255,122,85";
+
+/** The beam's dots: ink while the pill travels, the accent by row once it rests, a brighter accent on arrival; the
+ *  unlit grid dot and the dashed ghost ring. */
+export const DOT_INK: RGB = [17, 17, 17];
+export const DOT_HOT_TOP: RGB = [248, 120, 84];
+export const DOT_HOT_FOOT: RGB = [232, 70, 34];
+export const DOT_FLASH: RGB = [255, 122, 85];
+export const DOT_UNLIT = "200,200,206";
+export const DOT_GHOST = "17,17,17";
+```
+
+### `src/lib/tabs.ts` (copy exactly)
+```ts
+// The tabs, left to right. Icons are Lucide's (ISC), drawn in components/icons.tsx.
+
+export type IconName = "layout-grid" | "folder-open" | "library" | "users" | "settings-2";
+
+export const TABS: readonly { icon: IconName; label: string }[] = [
+  { icon: "layout-grid", label: "Overview" },
+  { icon: "folder-open", label: "Projects" },
+  { icon: "library", label: "Library" },
+  { icon: "users", label: "Team" },
+  { icon: "settings-2", label: "Settings" },
+];
+```
+
+### `src/lib/beam.ts` (copy exactly)
+```ts
+import { BEAM_H, BEAM_W, CENTER } from "./geometry";
+import { clamp, lerp } from "./math";
+import { DOT_FLASH, DOT_GHOST, DOT_HOT_FOOT, DOT_HOT_TOP, DOT_INK, DOT_UNLIT, type RGB } from "./palette";
+
+// The beam, drawn on a 360 × 400 canvas every frame as dots on a grid that is fixed to the stage: the cone switches
+// dots on (small at the top, full size at the bar), nine rays breathe at its edges, a dashed ghost ring waits above
+// each lit column and 46 motes of dust drift up through it. `focus` 1 is the open cone that sits over a resting pill;
+// as it drops towards 0 the cone narrows to the thread (what stays while the pill travels). `pulse` is the flash
+// on arrival. The rays and the dust are random, picked once per page load.
+
+interface Mote {
+  x: number;
+  y: number;
+  s: number;
+  v: number;
+  p: number;
+}
+
+interface Ray {
+  o: number;
+  w: number;
+  a: number;
+  p: number;
+  s: number;
+}
+
+/** Dust: position across and up the cone (0–1), radius (px), rise speed (cone heights per s) and phase. */
+const DUST: Mote[] = Array.from({ length: 46 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  s: 0.4 + Math.random() * 1.3,
+  v: 0.03 + Math.random() * 0.08,
+  p: Math.random() * 6,
+}));
+
+/** Rays: offset across the cone (−1 to 1), width (× the cone's foot), strength, phase and breathing speed. */
+const RAYS: Ray[] = Array.from({ length: 9 }, (_, i) => ({
+  o: (i - 4) / 4,
+  w: 0.08 + Math.random() * 0.12,
+  a: 0.25 + Math.random() * 0.5,
+  p: Math.random() * 6,
+  s: 0.6 + Math.random() * 0.8,
+}));
+
+/** The canvas's bitmap is this many times its design size, so the dots stay round and sharp. */
+export const BEAM_RES = 3;
+
+/** The dot grid (design px): pitch, the lowest row's height in the canvas (14 px above the bar's top edge), the lit
+ *  dot's radius at the top and at the foot, the unlit dot, and the ghost ring. */
+const PITCH = 20;
+const ROW_FOOT = 378;
+const R_TOP = 1.9;
+const R_FOOT = 6.1;
+const R_UNLIT = 1.5;
+const RING_WIDTH = 1.2;
+const RING_DASH = [2, 2.4];
+const RING_ALPHA = 0.34;
+/** A grid point is switched on from this much cover; under it, at the edge, it shows as a ghost ring (when the
+ *  row's dot is at least RING_MIN px). */
+const EDGE = 0.45;
+const RING_MIN = 3.2;
+
+const rgb = (a: RGB, b: RGB, u: number) =>
+  `${Math.round(lerp(a[0], b[0], u))},${Math.round(lerp(a[1], b[1], u))},${Math.round(lerp(a[2], b[2], u))}`;
+const smooth = (u: number) => {
+  const v = clamp(u);
+  return v * v * (3 - 2 * v);
+};
+
+/**
+ * Draws one frame of the beam.
+ * @param T the clock in seconds (the rays and dust move with it)
+ * @param w the active pill's width (design px): the open cone's foot is 95% of it
+ * @param focus the beam's focus (clamped to 0–1 here)
+ * @param pulse the arrival flash, 1 → 0
+ * @param bm the beam's centre on the stage (design px): the grid stays put while the canvas travels
+ * @param tilt the beam's lean (deg), drawn as a leaning cone rather than a skewed canvas
+ */
+export function drawBeam(
+  g: CanvasRenderingContext2D,
+  T: number,
+  w: number,
+  focus: number,
+  pulse: number,
+  bm: number,
+  tilt: number,
+) {
+  const W = BEAM_W,
+    H = BEAM_H;
+  g.setTransform(BEAM_RES, 0, 0, BEAM_RES, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const f = clamp(focus);
+  const top = 4 + 6 * f,
+    bot = lerp(14, w * 0.95, f);
+  const lean = Math.tan((tilt * Math.PI) / 180);
+  // each ray breathes at its own pace: it widens or narrows the cone where it stands
+  const rays = RAYS.map((r) => ({ cx: r.o * bot * 0.36, br: 0.55 + 0.45 * Math.sin(T * r.s + r.p), a: r.a }));
+  /** How lit the grid point (x, y) is, 0–1: inside the leaning cone, a little wider where a ray is bright. */
+  const lit = (x: number, y: number) => {
+    if (y > ROW_FOOT + 1) return 0;
+    const yy = y / H;
+    const dx = x - (W / 2 + (y - H) * lean);
+    let breath = 0,
+      sum = 0;
+    rays.forEach((r) => {
+      const k = 1 / (1 + Math.abs(dx - r.cx * yy) / 14);
+      breath += k * r.a * r.br;
+      sum += k * r.a;
+    });
+    const half = (lerp(top, bot, yy) / 2) * lerp(1, 0.82 + 0.36 * (breath / sum), f) + PITCH / 2;
+    return clamp((half - Math.abs(dx)) / (PITCH * 0.45));
+  };
+  // ink while the pill travels, the accent once it rests, a brighter accent on arrival
+  const hot = smooth((f - 0.5) / 0.3);
+  const first = Math.ceil((bm - W / 2 - CENTER) / PITCH);
+  for (let k = first; ; k++) {
+    const x = CENTER + k * PITCH - bm + W / 2;
+    if (x > W) break;
+    // the field shows around the beam and fades towards the canvas's sides and top
+    const side = smooth((W / 2 - 8 - Math.abs(x - W / 2)) / 60);
+    for (let y = ROW_FOOT; y > 0; y -= PITCH) {
+      const yy = y / H;
+      const rise = smooth((yy - 0.08) / 0.4);
+      const on = lit(x, y);
+      const size = lerp(R_TOP, R_FOOT, Math.pow(yy, 1.5));
+      if (on >= EDGE) {
+        const r = size * lerp(0.72, 1, (on - EDGE) / (1 - EDGE)) * (1 + 0.12 * pulse);
+        const accent: RGB = [
+          lerp(lerp(DOT_HOT_TOP[0], DOT_HOT_FOOT[0], yy), DOT_FLASH[0], clamp(pulse)),
+          lerp(lerp(DOT_HOT_TOP[1], DOT_HOT_FOOT[1], yy), DOT_FLASH[1], clamp(pulse)),
+          lerp(lerp(DOT_HOT_TOP[2], DOT_HOT_FOOT[2], yy), DOT_FLASH[2], clamp(pulse)),
+        ];
+        g.fillStyle = `rgba(${rgb(DOT_INK, accent, hot)},${(lerp(0.25, 1, rise) * side).toFixed(3)})`;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+        continue;
+      }
+      // unlit: a small grid dot; at the cone's edge, a dashed ghost ring around it
+      g.fillStyle = `rgba(${DOT_UNLIT},${(rise * side).toFixed(3)})`;
+      g.beginPath();
+      g.arc(x, y, R_UNLIT, 0, Math.PI * 2);
+      g.fill();
+      if (on > 0.02 && size > RING_MIN) {
+        g.strokeStyle = `rgba(${DOT_GHOST},${(RING_ALPHA * smooth(on / EDGE + 0.35) * rise * side * hot).toFixed(3)})`;
+        g.lineWidth = RING_WIDTH;
+        g.setLineDash(RING_DASH);
+        g.beginPath();
+        g.arc(x, y, size, 0, Math.PI * 2);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+  }
+  // dust: small free dots rising through the cone
+  DUST.forEach((d) => {
+    const yy = (((d.y - T * d.v) % 1) + 1) % 1,
+      half = lerp(top, bot, yy) / 2,
+      xx = W / 2 + (yy * H - H) * lean + (d.x - 0.5) * 2 * half * 0.9 + Math.sin(T + d.p) * 3;
+    g.fillStyle = `rgba(${rgb(DOT_INK, DOT_HOT_FOOT, hot)},${((0.12 + 0.45 * yy) * (0.5 + 0.5 * Math.sin(T * 2 + d.p)) * f).toFixed(3)})`;
+    g.beginPath();
+    g.arc(xx, yy * H, d.s, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+```
+
+### `src/lib/spotlight.ts` (copy exactly)
+The state and its step, every expression in the order given (the order matters: the pill moves first, then the
+hover pill, then the focus from the pill's speed, then the beam follows the pill's new centre, then the tabs' light).
+```ts
+import {
+  BAR_END,
+  CENTER,
+  CURSOR_HIT_BOTTOM,
+  CURSOR_HIT_TOP,
+  CURSOR_ON_BAR_Y,
+  CURSOR_ON_TAB,
+  CURSOR_REST_X,
+  CURSOR_REST_Y,
+  TAB_GAP,
+  TAB_START,
+} from "./geometry";
+import { clamp } from "./math";
+import {
+  BLOOM,
+  CLICK_WINDOW,
+  CURSOR_RATE,
+  DEMO,
+  DT_FIRST,
+  DT_MAX,
+  FADE_C,
+  FADE_K,
+  FOCUS_C,
+  FOCUS_K,
+  FOCUS_MAX,
+  FOCUS_THIN,
+  FOLLOW_RATE,
+  HAND_BACK,
+  HOVER_C,
+  HOVER_K,
+  LIT_RATE,
+  LOOP,
+  LOOP_REARM,
+  PILL_DAMPING,
+  PILL_K0,
+  PILL_K_LEAD,
+  PILL_K_RATE,
+  PILL_K_TRAIL,
+  PRESS,
+  PULSE_DECAY,
+  REARM,
+  SPEED_THIN,
+  TILT,
+  TILT_RATE,
+} from "./motion";
+
+// The tab bar's state, stepped once per animation frame. Positions are design px: tab and pill x along the bar,
+// the beam and the cursor in stage x. The controller measures the tabs, feeds in clicks and hovers, and writes the
+// result to the DOM.
+
+export interface Spring {
+  x: number;
+  v: number;
+  k: number;
+  c: number;
+}
+
+const spring = (k: number, c: number): Spring => ({ x: 0, v: 0, k, c });
+
+/** One semi-implicit Euler step towards `target`. */
+function pull(s: Spring, target: number, dt: number) {
+  s.v += (s.k * (target - s.x) - s.c * s.v) * dt;
+  s.x += s.v * dt;
+}
+
+export interface Spotlight {
+  /** Each tab's left edge and width along the bar, and the bar's width (set by `layout`). */
+  X: number[];
+  Wd: number[];
+  BW: number;
+  /** The active pill's two edges, the hover pill's two edges and its opacity. */
+  L: Spring;
+  R: Spring;
+  HL: Spring;
+  HR: Spring;
+  HO: Spring;
+  /** The beam's focus (x, v), its x on the stage, its tilt (deg), and the arrival pulse. */
+  FO: { x: number; v: number };
+  BM: number;
+  SK: number;
+  bloomed: boolean;
+  pulse: number;
+  /** Active tab, hovered tab (−1 for none), which way the pill last set off (1 right, −1 left, 0 not yet), and how
+   *  lit each tab is. */
+  act: number;
+  hov: number;
+  dirK: number;
+  lit: number[];
+  /** Input: whether someone is using it, and when they last did (s, performance.now() clock). */
+  user: boolean;
+  lastUser: number;
+  /** The clock: the first frame's time and the last frame's (s); the time the beam is drawn at. */
+  start: number | null;
+  last: number | null;
+  beamT: number;
+  /** The demo: the last click it fired, its cursor (stage x, y), whether the cursor shows and is pressed. */
+  demoK: number;
+  cx: number;
+  cy: number;
+  demo: boolean;
+  down: boolean;
+}
+
+export function createSpotlight(): Spotlight {
+  return {
+    X: [],
+    Wd: [],
+    BW: 0,
+    // the pill's damping is set from its stiffness every frame
+    L: spring(PILL_K0, 0),
+    R: spring(PILL_K0, 0),
+    HL: spring(HOVER_K, HOVER_C),
+    HR: spring(HOVER_K, HOVER_C),
+    HO: spring(FADE_K, FADE_C),
+    FO: { x: 1, v: 0 },
+    BM: 0,
+    SK: 0,
+    bloomed: true,
+    pulse: 0,
+    act: 0,
+    hov: -1,
+    dirK: 0,
+    lit: [],
+    user: false,
+    lastUser: -9,
+    start: null,
+    last: null,
+    beamT: 0,
+    demoK: -1,
+    cx: CURSOR_REST_X,
+    cy: CURSOR_REST_Y,
+    demo: true,
+    down: false,
+  };
+}
+
+/** Lays the tabs out from their widths (design px), left to right with a 2-px gap. */
+export function layout(s: Spotlight, widths: number[]) {
+  let x = TAB_START;
+  s.X = [];
+  s.Wd = [];
+  widths.forEach((w) => {
+    s.X.push(x);
+    s.Wd.push(w);
+    x += w + TAB_GAP;
+  });
+  s.BW = x + BAR_END;
+  s.lit = widths.map((_, i) => (i === s.act ? 1 : 0));
+}
+
+/** The bar's left edge on the stage. */
+export const barLeft = (s: Spotlight) => CENTER - s.BW / 2;
+
+export function select(s: Spotlight, i: number) {
+  if (i === s.act) return;
+  s.dirK = i > s.act ? 1 : -1;
+  s.act = i;
+}
+
+/** Someone hovered, clicked or pressed a key: the demo holds off for HAND_BACK seconds. */
+export function touch(s: Spotlight, now: number) {
+  s.user = true;
+  s.lastUser = now / 1000;
+}
+
+/** One frame at time `now` (ms, the animation frame's timestamp). */
+export function step(s: Spotlight, now: number, reduced: boolean) {
+  const T = now / 1000;
+  if (s.start === null) {
+    s.start = T;
+    s.beamT = T;
+    s.L.x = s.X[0];
+    s.R.x = s.X[0] + s.Wd[0];
+    s.BM = barLeft(s) + s.X[0] + s.Wd[0] / 2;
+    s.HL.x = s.L.x;
+    s.HR.x = s.R.x;
+  }
+  const dt = s.last === null ? DT_FIRST : Math.min(DT_MAX, T - s.last);
+  s.last = T;
+  // with reduced motion the rays and the dust hold still
+  if (!reduced) s.beamT = T;
+
+  // the demo: when nobody has touched it for HAND_BACK seconds, its cursor glides to each tab and clicks it
+  let tx = s.cx,
+    ty = s.cy;
+  s.down = false;
+  s.demo = !reduced && (!s.user || T - s.lastUser > HAND_BACK);
+  if (s.demo) {
+    s.user = false;
+    const t = (T - s.start) % LOOP;
+    let target: number | null = null;
+    for (let k = 0; k < DEMO.length; k++) {
+      const [tt, i, c] = DEMO[k];
+      if (t >= tt) {
+        target = i;
+        if (c && s.demoK !== k && t < tt + CLICK_WINDOW) {
+          s.demoK = k;
+          select(s, i);
+        }
+      }
+    }
+    if (t < LOOP_REARM) s.demoK = -1;
+    if (target !== null) {
+      tx = barLeft(s) + s.X[target] + s.Wd[target] * CURSOR_ON_TAB;
+      ty = CURSOR_ON_BAR_Y;
+    } else {
+      tx = CURSOR_REST_X;
+      ty = CURSOR_REST_Y;
+    }
+    s.down = DEMO.some((d) => d[2] && t >= d[0] && t < d[0] + PRESS);
+    s.cx += (tx - s.cx) * Math.min(1, dt * CURSOR_RATE);
+    s.cy += (ty - s.cy) * Math.min(1, dt * CURSOR_RATE);
+    const bx = s.cx - barLeft(s);
+    s.hov = -1;
+    if (s.cy > CURSOR_HIT_TOP && s.cy < CURSOR_HIT_BOTTOM)
+      s.X.forEach((x, i) => {
+        if (bx >= x && bx <= x + s.Wd[i]) s.hov = i;
+      });
+  }
+
+  // the active pill: the edge in front is stiffer, so it runs ahead and the pill stretches
+  const { L, R, HL, HR, HO, FO } = s;
+  const lead = s.dirK > 0 ? "R" : "L";
+  const kL = lead === "L" ? PILL_K_LEAD : PILL_K_TRAIL,
+    kR = lead === "R" ? PILL_K_LEAD : PILL_K_TRAIL;
+  L.k += (kL - L.k) * Math.min(1, dt * PILL_K_RATE);
+  R.k += (kR - R.k) * Math.min(1, dt * PILL_K_RATE);
+  L.c = 2 * Math.sqrt(L.k) * PILL_DAMPING;
+  R.c = 2 * Math.sqrt(R.k) * PILL_DAMPING;
+  pull(L, s.X[s.act], dt);
+  pull(R, s.X[s.act] + s.Wd[s.act], dt);
+  if (reduced) {
+    snap(L, s.X[s.act]);
+    snap(R, s.X[s.act] + s.Wd[s.act]);
+  }
+
+  // the hover pill: only on a tab that isn't active; it follows softly and fades in and out
+  const hv = s.hov >= 0 && s.hov !== s.act;
+  if (hv) {
+    pull(HL, s.X[s.hov], dt);
+    pull(HR, s.X[s.hov] + s.Wd[s.hov], dt);
+    if (reduced) {
+      snap(HL, s.X[s.hov]);
+      snap(HR, s.X[s.hov] + s.Wd[s.hov]);
+    }
+  }
+  pull(HO, hv ? 1 : 0, dt);
+
+  // the beam focuses into a thread while the pill moves fast, and blooms with a pulse when it opens up again
+  const speed = Math.abs(L.v) + Math.abs(R.v);
+  const fT = speed > SPEED_THIN ? FOCUS_THIN : 1;
+  FO.v += (FOCUS_K * (fT - FO.x) - FOCUS_C * FO.v) * dt;
+  FO.x += FO.v * dt;
+  const fo = clamp(FO.x, 0, FOCUS_MAX);
+  if (fo > BLOOM && !s.bloomed) {
+    s.bloomed = true;
+    s.pulse = 1;
+  }
+  if (fo < REARM) s.bloomed = false;
+  s.pulse *= Math.pow(PULSE_DECAY, dt);
+
+  // it follows the pill's centre with its own lag, leaning into the lag
+  const w = R.x - L.x;
+  const midT = barLeft(s) + L.x + w / 2;
+  s.BM += (midT - s.BM) * Math.min(1, dt * FOLLOW_RATE);
+  s.SK += ((midT - s.BM) * TILT - s.SK) * Math.min(1, dt * TILT_RATE);
+  if (reduced) {
+    s.BM = midT;
+    s.SK = 0;
+  }
+
+  // tabs light up while active, and fade back when the pill leaves
+  s.lit.forEach((l, i) => {
+    s.lit[i] = l + ((i === s.act ? 1 : 0) - l) * Math.min(1, dt * LIT_RATE);
+  });
+  return { w, fo };
+}
+
+function snap(s: Spring, x: number) {
+  s.x = x;
+  s.v = 0;
+}
+```
+
+### `src/lib/controller.ts` (copy exactly)
+```ts
+import { drawBeam } from "./beam";
+import { BEAM_W, CURSOR_TIP_X, CURSOR_TIP_Y } from "./geometry";
+import { clamp, lerp } from "./math";
+import {
+  BEAM_OPACITY,
+  CAUSTIC_FOCUS,
+  CAUSTIC_PULSE,
+  COVER,
+  COVER_SPAN,
+  CURSOR_PRESSED,
+  FLOOR_ALPHA,
+  FLOOR_FOCUS,
+  FLOOR_LEFT,
+  FLOOR_PULSE,
+  FLOOR_WIDTH,
+  GLOW,
+  GLOW_ALPHA,
+  GLOW_ON,
+  HOVER_LIT,
+  ICON_ON,
+  RIM_OPACITY,
+  RIM_OPACITY_GAIN,
+  RIM_WIDTH,
+  TILT_MAX,
+} from "./motion";
+import { CAUSTIC, FLOOR, ICON_GLOW, ICON_LIT, TAB_DIM, TAB_HOVER, TAB_LIT, type RGB } from "./palette";
+import { barLeft, createSpotlight, layout, select, step, touch } from "./spotlight";
+
+// Runs the tab bar on the rendered scene: waits for the font, measures the tabs, steps the state every animation
+// frame and writes the frame to the DOM. Positions and sizes go out as unitless custom properties in design px (the
+// CSS multiplies them by --u); opacity, colours, the beam's tilt and the canvas are written directly. Every write is
+// skipped when the value hasn't changed. Returns a cleanup.
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+/** The face the tabs are set in; the bar is measured once it has loaded (or after FONT_WAIT ms without it). */
+const FONT = '500 15.5px "Host Grotesk"';
+const FONT_WAIT = 3000;
+
+function part<T extends Element>(root: Element, name: string): T {
+  const el = root.querySelector<T>(`[data-part="${name}"]`);
+  if (!el) throw new Error(`spotlight-tabs: missing [data-part="${name}"]`);
+  return el;
+}
+
+function parts<T extends Element>(root: Element, name: string): T[] {
+  return [...root.querySelectorAll<T>(`[data-part="${name}"]`)];
+}
+
+/** A colour between two, channels rounded. */
+const mix = (a: RGB, b: RGB, u: number) =>
+  `rgb(${Math.round(lerp(a[0], b[0], u))},${Math.round(lerp(a[1], b[1], u))},${Math.round(lerp(a[2], b[2], u))})`;
+
+export function mountSpotlightTabs(scene: HTMLElement): () => void {
+  const beam = part<HTMLCanvasElement>(scene, "beam");
+  const floor = part<HTMLElement>(scene, "floor");
+  const bar = part<HTMLElement>(scene, "bar");
+  const rimlight = part<HTMLElement>(scene, "rimlight");
+  const hover = part<HTMLElement>(scene, "hover");
+  const active = part<HTMLElement>(scene, "active");
+  const caustic = part<HTMLElement>(scene, "caustic");
+  const tablist = part<HTMLElement>(scene, "tablist");
+  const tabs = parts<HTMLButtonElement>(scene, "tab");
+  const icons = tabs.map((tab) => part<SVGSVGElement>(tab, "icon"));
+  const probes = parts<HTMLElement>(scene, "probe");
+  const cursor = part<SVGSVGElement>(scene, "cursor");
+  const g = beam.getContext("2d");
+  if (!g) return () => {};
+
+  const query = window.matchMedia(REDUCED);
+  const s = createSpotlight();
+  let raf = 0;
+  let disposed = false;
+
+  const last = new WeakMap<Element, Map<string, string>>();
+  /** A style property or a custom property ('' removes it). */
+  const css = (el: HTMLElement | SVGElement, prop: string, value: string | number) => {
+    const v = String(value);
+    let seen = last.get(el);
+    if (!seen) last.set(el, (seen = new Map()));
+    if (seen.get(prop) === v) return;
+    seen.set(prop, v);
+    if (v === "") el.style.removeProperty(prop);
+    else el.style.setProperty(prop, v);
+  };
+  const attr = (el: Element, name: string, value: string) => {
+    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  };
+
+  // input: a hover or click on a tab, or any key, holds the demo off; arrow keys, Home and End move between tabs
+  const enter = (i: number) => () => {
+    s.hov = i;
+    touch(s, performance.now());
+  };
+  const leave = () => {
+    s.hov = -1;
+  };
+  const click = (i: number) => () => {
+    select(s, i);
+    touch(s, performance.now());
+  };
+  const onKey = () => {
+    // the demo's hover goes with its cursor
+    if (s.demo) s.hov = -1;
+    touch(s, performance.now());
+  };
+  const onTabKey = (e: KeyboardEvent) => {
+    const n = tabs.length;
+    const from = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    const at = from < 0 ? s.act : from;
+    const to =
+      e.key === "ArrowRight" ? (at + 1) % n
+      : e.key === "ArrowLeft" ? (at + n - 1) % n
+      : e.key === "Home" ? 0
+      : e.key === "End" ? n - 1
+      : -1;
+    if (to < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    select(s, to);
+    tabs[to].focus();
+  };
+  const listeners = tabs.map((tab, i) => {
+    const on = { enter: enter(i), click: click(i) };
+    tab.addEventListener("pointerenter", on.enter);
+    tab.addEventListener("pointerleave", leave);
+    tab.addEventListener("click", on.click);
+    return on;
+  });
+  tablist.addEventListener("keydown", onTabKey);
+  window.addEventListener("keydown", onKey);
+
+  const frame = (now: number) => {
+    if (s.start === null) {
+      layout(
+        s,
+        probes.map((p) => p.offsetWidth),
+      );
+      css(bar, "--x", barLeft(s));
+      css(bar, "--w", s.BW);
+      tabs.forEach((tab, i) => {
+        css(tab, "--x", s.X[i]);
+        css(tab, "--w", s.Wd[i]);
+      });
+    }
+    const reduced = query.matches;
+    const { w, fo } = step(s, now, reduced);
+    const f = clamp(fo);
+
+    // the demo cursor
+    if (s.demo) {
+      css(cursor, "display", "");
+      css(cursor, "--x", s.cx - CURSOR_TIP_X);
+      css(cursor, "--y", s.cy - CURSOR_TIP_Y);
+      css(cursor, "transform", `scale(${s.down ? CURSOR_PRESSED : 1})`);
+    } else css(cursor, "display", "none");
+
+    // the pills
+    css(active, "--x", s.L.x);
+    css(active, "--w", w);
+    css(hover, "--x", s.HL.x);
+    css(hover, "--w", s.HR.x - s.HL.x);
+    css(hover, "opacity", clamp(s.HO.x));
+
+    // the beam, the pool of light under it, the light line on the rim and the light in the pill
+    css(beam, "--x", s.BM - BEAM_W / 2);
+    css(beam, "opacity", lerp(BEAM_OPACITY[0], BEAM_OPACITY[1], f));
+    css(beam, "transform", `skewX(${clamp(s.SK, -TILT_MAX, TILT_MAX).toFixed(2)}deg)`);
+    drawBeam(g, s.beamT, w, fo, s.pulse, s.BM, clamp(s.SK, -TILT_MAX, TILT_MAX));
+    css(floor, "--x", s.BM - w * FLOOR_LEFT);
+    css(floor, "--w", w * FLOOR_WIDTH);
+    css(
+      floor,
+      "background",
+      `radial-gradient(closest-side,rgba(${FLOOR},${(FLOOR_ALPHA + FLOOR_FOCUS * f + FLOOR_PULSE * s.pulse).toFixed(3)}),transparent)`,
+    );
+    const rw = w * lerp(RIM_WIDTH[0], RIM_WIDTH[1], f);
+    css(rimlight, "--x", s.BM - barLeft(s) - rw / 2);
+    css(rimlight, "--w", rw);
+    css(rimlight, "opacity", (RIM_OPACITY + RIM_OPACITY_GAIN * f).toFixed(3));
+    css(
+      caustic,
+      "background",
+      `radial-gradient(60% 90% at 50% 0%,rgba(${CAUSTIC},${(CAUSTIC_FOCUS * f + CAUSTIC_PULSE * s.pulse).toFixed(3)}),transparent 70%)`,
+    );
+
+    // labels and icons light up as the pill covers them
+    tabs.forEach((tab, i) => {
+      const c = s.X[i] + s.Wd[i] / 2,
+        cov = clamp(1 - Math.abs(c - (s.L.x + w / 2)) / (s.Wd[i] * COVER_SPAN));
+      const lit = s.lit[i];
+      // white only once the ink pill is really under the tab (the bar is white): how much of the tab it covers
+      const over = clamp((Math.min(s.L.x + w, s.X[i] + s.Wd[i]) - Math.max(s.L.x, s.X[i])) / s.Wd[i]);
+      const gate = clamp((over - 0.55) / 0.4);
+      const k = Math.max(cov * COVER, lit) * gate,
+        hk = s.hov === i && i !== s.act ? HOVER_LIT : 0,
+        v = Math.max(k, hk);
+      // white on the ink pill; under the pointer the label goes to ink instead (the bar is white)
+      css(tab, "color", hk > k ? mix(TAB_DIM, TAB_HOVER, v) : mix(TAB_DIM, TAB_LIT, v));
+      css(icons[i], "color", lit > ICON_ON ? mix(TAB_DIM, ICON_LIT, lit * gate) : "");
+      css(
+        icons[i],
+        "filter",
+        lit > GLOW_ON ? `drop-shadow(0 0 calc(${GLOW * lit} * var(--u)) rgba(${ICON_GLOW},${GLOW_ALPHA * lit}))` : "none",
+      );
+      attr(tab, "aria-selected", String(i === s.act));
+      attr(tab, "tabindex", i === s.act ? "0" : "-1");
+    });
+    attr(scene, "data-ready", "");
+    raf = requestAnimationFrame(frame);
+  };
+
+  const fontReady = document.fonts
+    ? Promise.race([document.fonts.load(FONT), new Promise((r) => setTimeout(r, FONT_WAIT))])
+    : Promise.resolve();
+  fontReady
+    .catch(() => {})
+    .then(() => {
+      if (!disposed) raf = requestAnimationFrame(frame);
+    });
+
+  return () => {
+    disposed = true;
+    cancelAnimationFrame(raf);
+    tabs.forEach((tab, i) => {
+      tab.removeEventListener("pointerenter", listeners[i].enter);
+      tab.removeEventListener("pointerleave", leave);
+      tab.removeEventListener("click", listeners[i].click);
+    });
+    tablist.removeEventListener("keydown", onTabKey);
+    window.removeEventListener("keydown", onKey);
+  };
+}
+```
+
+### Reduced motion
+Under `prefers-reduced-motion: reduce` (read every frame, so switching it live takes effect at once): no demo (the
+cursor never shows; the bar waits for the user), the active pill, the hover pill and the beam jump to the chosen tab
+instead of travelling, so the beam never thins or blooms, and the rays and dust hold still where they were. The
+labels' and icons' colour and the hover pill's opacity still fade.
+
+## Build order
+1. Set up the project, delete the leftovers, add `strict`, then `index.html`, `tokens.css` and `global.css`.
+2. Add `math.ts`, `geometry.ts`, `tabs.ts` and the components with their CSS, leaving the `useEffect` (and the
+   `useEffect` / `mountSpotlightTabs` imports) out of `SpotlightTabs.tsx` for now (keep `useRef` and the scene's
+   `ref`). The scene is hidden until the controller runs, so only the backdrop and grain show: a pale grey page
+   with a white light at the top left, a faint coral glow at the lower right and fine grain.
+3. Add `motion.ts`, `palette.ts`, `beam.ts`, `spotlight.ts`, `controller.ts` and the `useEffect`; check the first
+   frame (Overview active in the ink pill under the dot beam, the cursor resting below right), then the demo loop, then hover, clicks and
+   the keyboard.
+4. Check the other window sizes, touch and reduced motion.
+5. Compare with this description section by section and fix the differences.
+After each step: run the project and check it before going on.
+
+## Done when
+- [ ] At a 1080 × 1080 window (u = 1), on the first frame: the bar spans stage x about 72–1008 and y 496.5–586.4
+      (scene x about 217–863, y 510–572), the five tabs laid out from the measured widths in section 3; Overview is in
+      the ink pill with a white label and a coral icon (`#ff7a55`), no glow; the others are grey (`#77777c`); the
+      beam rises from Overview's pill past the top of the window, a cone of 20-px-grid dots growing from 1.9 to 6.1 px
+      in radius and shading from `248,120,84` to `232,70,34`, with dashed ghost rings at its edge, grey grid dots
+      fading out around it and drifting specks, 95% of the pill's width at its foot; a coral glow under the pill; a
+      coral line on the bar's top edge; the arrow cursor rests below right of the bar (its top-left at scene
+      (752, 696)).
+- [ ] The demo, timed from the first frame: at 0.6 s the cursor glides to Projects, a grey well with a dashed outline fades in under it;
+      at 1.3 s it clicks (the arrow shrinks for a moment) and the pill travels there, stretching ahead and settling
+      within about 0.5 s while the beam thins to a thread of ink dots, follows with a slight lean and blooms back, the
+      dots turning coral with a brighter flash, at about 2.0 s. Then Team (click 3.2 s), Library (5.1), Settings (7.0), Overview (9.1); the cursor drifts back
+      towards its rest spot at 10.6 s and the loop repeats.
+- [ ] Hovering a tab with the mouse hides the demo cursor and shows the dashed grey well under that tab; clicking a tab
+      moves the light there (also mid-travel, reversing); 4 s after the last hover, click or key the demo cursor
+      reappears and the loop carries on at its own phase.
+- [ ] Keyboard: Tab focuses the active tab (ink ring); ←/→ move focus and selection (wrapping), Home / End go to
+      the first / last tab; Enter and Space select the focused tab; the demo cursor hides while you use the keys. A
+      mouse click never shows a ring.
+- [ ] On a wide window (1920 × 1080, 2560 × 1080) the stage is centred at full height and the backdrop and grain
+      continue past its sides; on a 390 × 844 phone the bar is about 338 px wide in the middle and the beam rises above
+      the stage; no visible edge where the stage ends.
+- [ ] The bar, the tabs and the cursor are never cut off, and nothing scrolls, at 1280 × 720, 1440 × 900, 1920 × 1080,
+      2560 × 1080, 768 × 1024, 375 × 667 and 667 × 375. (The beam's faint top runs past the window's top edge on
+      landscape windows: that's the design.)
+- [ ] Reduced motion: no demo cursor; clicking a tab moves the pill and the beam there at once (no thread, no bloom);
+      the rays and dust are still.
+- [ ] One animation-frame loop (about 60 calls a second, also in development under StrictMode); no console errors.
+- [ ] `npm run build` passes, and so does the scaffold's `npm run lint` (oxlint prints nothing when clean).
+
+## Make it yours
+- **Tabs:** `TABS` in `tabs.ts` (labels and icons; add an icon's paths to `icons.tsx`). The bar sizes itself to the
+  labels. The tabs only move the light: hook your content into `select()` in `spotlight.ts` or the tabs' click
+  handler in `controller.ts`. The tab list's label ("Sections") is in `TabBar.tsx`.
+- **Colours and surfaces:** `tokens.css` (page and lights, bar, pills, hover ring, grain, focus ring, cursor); the
+  colours that animate (labels, icons, floor, caustic, and the beam's dots) are in `palette.ts`; the dot grid's pitch
+  and sizes are at the top of `beam.ts`.
+- **Timing and feel:** `motion.ts`: the demo (`DEMO`, `LOOP`, `HAND_BACK`), the pill's springs (`PILL_K_LEAD`,
+  `PILL_K_TRAIL`), when the beam thins (`SPEED_THIN`, `FOCUS_THIN`, `FOCUS_K/C`), the bloom and pulse, how it follows
+  and leans.
+- **No demo:** in `step()` in `spotlight.ts`, set `s.demo = false` instead of its condition.
+- **Size:** the stage is 1080 × 1080 design px and fills the window's shorter side (`--u` in `tokens.css`); the scene
+  is drawn at 1.45× (`--scene-scale`).

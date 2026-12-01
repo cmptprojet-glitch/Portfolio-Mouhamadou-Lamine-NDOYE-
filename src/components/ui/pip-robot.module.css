@@ -1,0 +1,555 @@
+.wrapper {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+.interactive {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.scaler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 172px;
+  overflow: visible;
+  transform-origin: top left;
+}
+
+.pip {
+  position: relative;
+  width: 200px;
+  height: 172px;
+  transform-origin: 100px 172px;
+  will-change: transform;
+}
+
+.antenna {
+  position: absolute;
+  left: 96px;
+  top: -32px;
+  width: 8px;
+  height: 38px;
+  transform-origin: 4px 38px;
+  will-change: transform;
+}
+
+.stem {
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 4px;
+  height: 34px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #c9c5bc, #e4e1da 50%, #bdb8ae);
+}
+
+.ball {
+  position: absolute;
+  left: -7px;
+  top: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 30%,
+    #ffffff 0 18%,
+    #eeebe5 46%,
+    #c8c3b9 100%
+  );
+}
+
+.glow {
+  position: absolute;
+  left: -7px;
+  top: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 32%,
+    #fff2e8 0 16%,
+    #ff9854 52%,
+    #ea580c 100%
+  );
+  opacity: 0.42;
+  transition: opacity 260ms ease;
+}
+
+.halo {
+  position: absolute;
+  left: -23px;
+  top: -26px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 134, 96, 0.55),
+    rgba(255, 134, 96, 0) 70%
+  );
+  opacity: 0.38;
+  transition: opacity 260ms ease;
+}
+
+.ear {
+  position: absolute;
+  top: 54px;
+  width: 22px;
+  height: 60px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, #cfcbc2 0%, #ebe8e2 55%, #f6f4f0 100%);
+}
+
+.earLeft {
+  left: -12px;
+}
+
+.earRight {
+  right: -12px;
+  transform: scaleX(-1);
+}
+
+.earSlot {
+  position: absolute;
+  left: 6px;
+  top: 24px;
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  background: #bfbab0;
+}
+
+.earLight {
+  position: absolute;
+  left: 6px;
+  top: 24px;
+  width: 6px;
+  height: 12px;
+  border-radius: 3px;
+  background: #ff8660;
+  box-shadow: 0 0 8px rgba(255, 134, 96, 0.72);
+  opacity: 0.45;
+  transition: opacity 260ms ease;
+}
+
+.head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 172px;
+  border-radius: 74px;
+  background: radial-gradient(
+    140% 120% at 30% 16%,
+    #ffffff 0%,
+    #f4f2ee 36%,
+    #e2dfd8 78%,
+    #d3cfc6 100%
+  );
+  box-shadow:
+    inset -12px -16px 28px rgba(70, 60, 40, 0.12),
+    inset 10px 12px 20px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.04),
+    0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+.spec {
+  position: absolute;
+  left: 30px;
+  top: 10px;
+  width: 84px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 255, 255, 0) 70%
+  );
+  filter: blur(2px);
+}
+
+.bezel {
+  position: absolute;
+  left: 14px;
+  top: 16px;
+  width: 172px;
+  height: 132px;
+  border-radius: 56px;
+  background: linear-gradient(160deg, #2a2b2e, #111214 60%, #1c1d20);
+}
+
+.screen {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  width: 164px;
+  height: 124px;
+  border-radius: 52px;
+  background: radial-gradient(
+    120% 120% at 50% 40%,
+    #141214 0%,
+    #0a090a 72%
+  );
+  overflow: hidden;
+}
+
+.led,
+.ledGlow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 164px;
+  height: 124px;
+}
+
+.ledGlow {
+  filter: blur(4px);
+  opacity: 0.82;
+}
+
+.glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 52px;
+  background:
+    radial-gradient(
+      120% 80% at 30% -10%,
+      rgba(255, 255, 255, 0.16),
+      rgba(255, 255, 255, 0) 45%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.04),
+      rgba(255, 255, 255, 0) 30%
+    );
+}
+
+.arc {
+  position: absolute;
+  left: 22px;
+  top: 8px;
+  width: 96px;
+  height: 30px;
+  border-radius: 50%;
+  border-top: 2px solid rgba(255, 255, 255, 0.18);
+  transform: rotate(-8deg);
+}
+
+/* Hands layer */
+.handsWrap {
+  position: relative;
+  display: inline-block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.handsScaler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200px;
+  height: 32px;
+  transform-origin: top left;
+}
+
+.hand {
+  position: absolute;
+  top: 0;
+  width: 48px;
+  height: 32px;
+  transition:
+    opacity 190ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.handLeft {
+  left: 8px;
+}
+
+.handRight {
+  left: 144px;
+}
+
+.handRightWaving {
+  opacity: 0;
+  transform: translate(12px, -18px) scale(0.78) rotate(18deg);
+}
+
+.palm {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  border: 1.5px solid rgba(28, 26, 24, 0.62);
+  background: radial-gradient(
+    130% 130% at 30% 18%,
+    #ffffff 0%,
+    #eae5dc 52%,
+    #cbc5b8 100%
+  );
+  box-shadow:
+    inset -3px -5px 9px rgba(60, 50, 35, 0.2),
+    inset 2px 3px 5px rgba(255, 255, 255, 0.95),
+    0 4px 10px rgba(0, 0, 0, 0.58),
+    0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.finger {
+  position: absolute;
+  top: 5px;
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  background: rgba(24, 22, 20, 0.36);
+}
+
+/* Articulated waving hand for "wave" gesture */
+.waveArm {
+  position: absolute;
+  left: 192px;
+  top: 46px;
+  width: 48px;
+  height: 58px;
+  transform-origin: 8px 46px;
+  pointer-events: none;
+  z-index: 6;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate(-14px, 14px) scale(0.7) rotate(-10deg);
+  transition: opacity 220ms ease;
+}
+
+.waveArmActive {
+  opacity: 1;
+}
+
+.wavePalm {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 38px;
+  height: 44px;
+  border-radius: 18px 18px 15px 15px;
+  border: 2px solid rgba(28, 26, 24, 0.65);
+  background: radial-gradient(
+    130% 130% at 30% 20%,
+    #ffffff 0%,
+    #ebe6dd 56%,
+    #cbc4b7 100%
+  );
+  box-shadow:
+    inset -3px -5px 9px rgba(60, 50, 35, 0.2),
+    inset 2px 3px 5px rgba(255, 255, 255, 0.95),
+    0 6px 14px rgba(0, 0, 0, 0.56);
+}
+
+.waveThumb {
+  position: absolute;
+  left: -3px;
+  top: 22px;
+  width: 14px;
+  height: 18px;
+  border-radius: 8px;
+  border: 2px solid rgba(28, 26, 24, 0.65);
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dcd6cb 100%);
+  transform: rotate(-28deg);
+}
+
+.waveFinger {
+  position: absolute;
+  top: 7px;
+  width: 2.4px;
+  height: 13px;
+  border-radius: 1.5px;
+  background: rgba(24, 22, 20, 0.34);
+}
+
+/* Overhead floating orange gesture marks (? / ! / shock / spark) */
+.overheadStage {
+  position: absolute;
+  left: 50%;
+  top: -86px;
+  width: 190px;
+  height: 76px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 12;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.glyphGroup {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.glyphPrimary {
+  animation: pipGlyphFloat 1.55s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 120, 48, 0.85))
+    drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+  transform-origin: center bottom;
+}
+
+.glyphLeft {
+  position: absolute;
+  left: 30px;
+  bottom: 8px;
+  animation: pipGlyphLeft 1.7s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(255, 120, 48, 0.72));
+}
+
+.glyphRight {
+  position: absolute;
+  right: 30px;
+  bottom: 12px;
+  animation: pipGlyphRight 1.85s ease-in-out infinite 0.2s;
+  filter: drop-shadow(0 0 8px rgba(255, 134, 96, 0.72));
+}
+
+.shockRays {
+  animation: pipShockPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  filter: drop-shadow(0 0 10px rgba(255, 134, 96, 0.9));
+}
+
+.sparkAccent {
+  position: absolute;
+  right: 26px;
+  top: 24px;
+  animation: pipSparkSpin 2.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 134, 96, 0.85));
+}
+
+.dizzyOrbit {
+  position: relative;
+  width: 156px;
+  height: 54px;
+  animation: pipDizzySway 0.85s ease-in-out infinite;
+}
+
+.dizzyRing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  animation: pipDizzySpin 1.35s linear infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 134, 96, 0.92));
+}
+
+.happyBurst {
+  animation: pipGlyphFloat 1.15s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 134, 96, 0.9));
+}
+
+@keyframes pipGlyphFloat {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-9px) scale(1.09) rotate(4deg);
+  }
+}
+
+@keyframes pipGlyphLeft {
+  0%,
+  100% {
+    transform: translateY(2px) scale(0.92) rotate(-14deg);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translateY(-7px) scale(1.06) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pipGlyphRight {
+  0%,
+  100% {
+    transform: translateY(0px) scale(0.88) rotate(12deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(-8px) scale(1.04) rotate(18deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pipShockPop {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.5);
+  }
+  28% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.16);
+  }
+  70% {
+    opacity: 0.92;
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0.75;
+    transform: translateY(0px) scale(0.96);
+  }
+}
+
+@keyframes pipSparkSpin {
+  0%,
+  100% {
+    transform: scale(0.85) rotate(0deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.15) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pipDizzySpin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.96);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(0.96);
+  }
+}
+
+@keyframes pipDizzySway {
+  0%,
+  100% {
+    transform: translateX(-5px) translateY(0px) rotate(-6deg);
+  }
+  50% {
+    transform: translateX(5px) translateY(-6px) rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glyphPrimary,
+  .glyphLeft,
+  .glyphRight,
+  .shockRays,
+  .sparkAccent,
+  .dizzyOrbit,
+  .dizzyRing,
+  .happyBurst {
+    animation: none;
+  }
+}
+

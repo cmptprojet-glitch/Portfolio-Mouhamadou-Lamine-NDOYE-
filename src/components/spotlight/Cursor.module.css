@@ -1,0 +1,17 @@
+.cursor {
+  --x: 760;
+  --y: 700;
+
+  position: absolute;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  width: var(--cursor-w);
+  height: var(--cursor-h);
+  pointer-events: none;
+  filter: var(--cursor-shadow);
+}
+
+.hand {
+  fill: var(--cursor-fill);
+  stroke: var(--cursor-ink);
+}
