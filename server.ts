@@ -3,6 +3,7 @@ import path from "path";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import { Resend } from "resend";
+import rateLimit from "express-rate-limit";
 
 type ContactRequestBody = {
   name?: unknown;
@@ -310,6 +311,16 @@ async function startServer() {
     );
     next();
   });
+
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { ok: false, code: "RATE_LIMITED" },
+  });
+
+  app.use("/api", apiLimiter);
 
   app.use("/api", (_req: Request, res: Response, next: NextFunction) => {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
