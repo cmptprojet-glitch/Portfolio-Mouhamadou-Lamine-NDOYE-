@@ -4,6 +4,8 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const __dirname = path.dirname(new URL(import.meta.url).pathname);
+
 export default defineConfig(() => {
   return {
     base: './',
