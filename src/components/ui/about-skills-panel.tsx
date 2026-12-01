@@ -1,6 +1,6 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Languages, Laptop, Megaphone } from "lucide-react";
+import { FolderKanban, Languages, Laptop, Megaphone } from "lucide-react";
 import { playAvatarPopSound } from "../../lib/gallery-audio";
 import { useLanguage } from "../../lib/i18n";
 import { useTextScale } from "../../lib/text-scale";
@@ -19,40 +19,46 @@ type SkillEntry = {
 
 const COMPUTER_SKILLS: readonly SkillEntry[] = [
   {
-    categoryFr: "Design & Présentation",
+    categoryFr: "Design & Decks",
     categoryEn: "Design & Decks",
-    descriptionFr: "Canva, création de présentations",
-    descriptionEn: "Canva, visual presentation design",
+    descriptionFr: "Canva, présentations",
+    descriptionEn: "Canva, presentations",
     gesture: "exclaim",
   },
   {
-    categoryFr: "Réseaux sociaux",
+    categoryFr: "Réseaux",
     categoryEn: "Social Media",
-    descriptionFr: "Maîtrise des réseaux sociaux, création de contenu informatif",
-    descriptionEn: "Social platform strategy, informative content creation",
+    descriptionFr: "Contenu informatif",
+    descriptionEn: "Informative content",
     gesture: "wave",
   },
   {
-    categoryFr: "Intelligence Artificielle",
-    categoryEn: "Artificial Intelligence",
-    descriptionFr: "Maîtrise de l’IA (Google AI Studio, Claude, ChatGPT…)",
-    descriptionEn: "AI fluency (Google AI Studio, Claude, ChatGPT…)",
+    categoryFr: "IA",
+    categoryEn: "AI",
+    descriptionFr: "AI Studio, Claude, GPT",
+    descriptionEn: "AI Studio, Claude, GPT",
     gesture: "surprised",
   },
   {
-    categoryFr: "Développement Web",
-    categoryEn: "Web Development",
-    descriptionFr: "Vibe codeur (création de sites internet fluides)",
-    descriptionEn: "Vibe coder (building fluid, interactive websites)",
+    categoryFr: "Web",
+    categoryEn: "Web Dev",
+    descriptionFr: "Vibe codeur",
+    descriptionEn: "Vibe coder",
     gesture: "question",
   },
+];
+
+const PRODUCT_MANAGEMENT_ITEMS: readonly { fr: string; en: string }[] = [
+  { fr: "Fichiers PRD & TRD", en: "PRD & TRD Files" },
+  { fr: "App flow", en: "App Flow" },
+  { fr: "UI & UX design", en: "UI & UX Design" },
 ];
 
 export function AboutSkillsPanel({ className }: { className?: string }) {
   const { lang } = useLanguage();
   const { factor, level } = useTextScale();
   const reduceMotion = Boolean(useReducedMotion());
-  const [computerHovered, setComputerHovered] = React.useState(false);
+  const [skillsHovered, setSkillsHovered] = React.useState(false);
   const [hoveredSkillGesture, setHoveredSkillGesture] =
     React.useState<PipGesture | null>(null);
   const [manualGesture, setManualGesture] = React.useState<PipGesture | null>(
@@ -71,60 +77,58 @@ export function AboutSkillsPanel({ className }: { className?: string }) {
   const activeGesture: PipGesture =
     manualGesture ??
     hoveredSkillGesture ??
-    (computerHovered ? "wave" : "idle");
+    (skillsHovered ? "wave" : "idle");
 
-  const cardHint =
-    lang === "fr" ? "Appuyer ou survoler" : "Tap or hover";
-
+  const cardHint = lang === "fr" ? "Survoler" : "Hover";
   const isEnlarged = level !== "normal";
 
   return (
     <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: 8 }}
-      transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+      exit={reduceMotion ? undefined : { opacity: 0, y: 6 }}
+      transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
       style={{ "--readable-scale": String(factor) } as React.CSSProperties}
       className={cn(
-        "pointer-events-auto grid w-full max-w-[min(94vw,420px)] grid-cols-1 gap-3.5 text-left sm:max-w-2xl sm:grid-cols-2 sm:gap-5 md:max-w-[40rem] lg:max-w-[47rem] lg:gap-5 xl:max-w-[54rem] xl:gap-6 2xl:max-w-[60rem]",
+        "pointer-events-auto relative pt-[52px] sm:pt-[58px]",
+        "w-full max-w-[min(94vw,380px)] sm:max-w-[34rem] md:max-w-[38rem] lg:max-w-[42rem] xl:max-w-[46rem]",
         className,
       )}
+      onMouseEnter={() => setSkillsHovered(true)}
+      onMouseLeave={() => {
+        setSkillsHovered(false);
+        setHoveredSkillGesture(null);
+      }}
     >
-      <div
-        className="relative pt-[66px] sm:col-span-2 sm:pt-[74px]"
-        onMouseEnter={() => setComputerHovered(true)}
-        onMouseLeave={() => {
-          setComputerHovered(false);
-          setHoveredSkillGesture(null);
-        }}
-      >
-        <div className="pointer-events-auto absolute left-1/2 top-[12px] z-0 -translate-x-1/2 sm:top-[16px]">
-          <PipRobot
-            scale={0.44}
-            gesture={activeGesture}
-            gestureTrigger={gestureNonce}
-            excited={computerHovered || Boolean(manualGesture)}
-            onClick={() => {
-              playAvatarPopSound(0);
-              setGestureNonce((n) => n + 1);
-              setManualGesture((prev) =>
-                getNextPipGesture(prev ?? activeGesture),
-              );
-            }}
-            ariaLabel={
-              lang === "fr"
-                ? "Animer l'assistant Pip"
-                : "Animate Pip assistant"
-            }
-          />
-        </div>
+      {/* Pip Robot perched compactly above the skills grid */}
+      <div className="pointer-events-auto absolute left-1/2 top-[4px] z-0 -translate-x-1/2 sm:top-[6px]">
+        <PipRobot
+          scale={0.38}
+          gesture={activeGesture}
+          gestureTrigger={gestureNonce}
+          excited={skillsHovered || Boolean(manualGesture)}
+          onClick={() => {
+            playAvatarPopSound(0);
+            setGestureNonce((n) => n + 1);
+            setManualGesture((prev) =>
+              getNextPipGesture(prev ?? activeGesture),
+            );
+          }}
+          ariaLabel={
+            lang === "fr" ? "Animer l'assistant Pip" : "Animate Pip assistant"
+          }
+        />
+      </div>
 
-        <div className="pointer-events-none absolute left-1/2 top-[59px] z-20 -translate-x-1/2 sm:top-[67px]">
-          <PipHands scale={0.44} waving={activeGesture === "wave"} />
-        </div>
+      <div className="pointer-events-none absolute left-1/2 top-[44px] z-20 -translate-x-1/2 sm:top-[50px]">
+        <PipHands scale={0.38} waving={activeGesture === "wave"} />
+      </div>
 
+      {/* Compact 2x2 Grid for All 4 Skill Cards */}
+      <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+        {/* Card 1: Tech & Computer Skills */}
         <SkillFlipCard
-          title={lang === "fr" ? "Compétences informatiques" : "Tech & Computer Skills"}
+          title={lang === "fr" ? "Compétences Tech" : "Tech Skills"}
           subtitle={cardHint}
           icon={
             <Laptop
@@ -133,19 +137,18 @@ export function AboutSkillsPanel({ className }: { className?: string }) {
             />
           }
           className={cn(
-            "relative z-10",
             isEnlarged
-              ? "min-h-[250px] sm:min-h-[260px] lg:min-h-[275px] xl:min-h-[290px]"
-              : "min-h-[214px] sm:min-h-[222px] lg:min-h-[240px] xl:min-h-[256px] 2xl:min-h-[274px]",
+              ? "min-h-[160px] sm:min-h-[175px]"
+              : "min-h-[145px] sm:min-h-[155px]",
           )}
         >
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-3">
+          <ul className="grid grid-cols-1 gap-1 sm:gap-1.5">
             {COMPUTER_SKILLS.map((skill) => (
               <li
                 key={skill.categoryFr}
                 onMouseEnter={() => setHoveredSkillGesture(skill.gesture)}
                 onMouseLeave={() => setHoveredSkillGesture(null)}
-                className="leading-snug transition-colors"
+                className="text-[11px] sm:text-xs leading-snug"
               >
                 <span className="font-semibold text-neutral-950">
                   {lang === "fr" ? skill.categoryFr : skill.categoryEn} :{" "}
@@ -157,61 +160,87 @@ export function AboutSkillsPanel({ className }: { className?: string }) {
             ))}
           </ul>
         </SkillFlipCard>
+
+        {/* Card 2: Product Management */}
+        <SkillFlipCard
+          title={lang === "fr" ? "Gestion de produits" : "Product Mgmt"}
+          subtitle={cardHint}
+          icon={
+            <FolderKanban
+              className="h-full w-full fill-none stroke-current"
+              strokeWidth={1.75}
+            />
+          }
+          className={cn(
+            isEnlarged
+              ? "min-h-[160px] sm:min-h-[175px]"
+              : "min-h-[145px] sm:min-h-[155px]",
+          )}
+        >
+          <ul className="grid grid-cols-1 gap-1.5 sm:gap-2">
+            {PRODUCT_MANAGEMENT_ITEMS.map((item, idx) => (
+              <li key={idx} className="flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ea580c] dark:bg-[#FF8660]" />
+                <span className="text-neutral-700 font-medium">
+                  {lang === "fr" ? item.fr : item.en}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </SkillFlipCard>
+
+        {/* Card 3: Digital Marketing */}
+        <SkillFlipCard
+          title={lang === "fr" ? "Marketing Digital" : "Digital Mkg"}
+          subtitle={cardHint}
+          icon={
+            <Megaphone
+              className="h-full w-full fill-none stroke-current"
+              strokeWidth={1.75}
+            />
+          }
+          className={cn(
+            isEnlarged
+              ? "min-h-[150px] sm:min-h-[165px]"
+              : "min-h-[135px] sm:min-h-[145px]",
+          )}
+        >
+          <p className="text-[11px] sm:text-xs leading-relaxed text-neutral-700">
+            <span className="font-semibold text-neutral-950">
+              {lang === "fr" ? "Marketing & Pub : " : "Marketing & Ads: "}
+            </span>
+            {lang === "fr"
+              ? "Gestion de campagnes et création de contenu publicitaire."
+              : "Campaign management and promotional content creation."}
+          </p>
+        </SkillFlipCard>
+
+        {/* Card 4: Languages */}
+        <SkillFlipCard
+          title={lang === "fr" ? "Langues" : "Languages"}
+          subtitle={cardHint}
+          icon={
+            <Languages
+              className="h-full w-full fill-none stroke-current"
+              strokeWidth={1.75}
+            />
+          }
+          className={cn(
+            isEnlarged
+              ? "min-h-[150px] sm:min-h-[165px]"
+              : "min-h-[135px] sm:min-h-[145px]",
+          )}
+        >
+          <p className="text-[11px] sm:text-xs leading-relaxed text-neutral-700">
+            <span className="font-semibold text-neutral-950">
+              {lang === "fr" ? "Anglais B2–C1 : " : "English B2–C1: "}
+            </span>
+            {lang === "fr"
+              ? "Aisance en contexte technique et professionnel."
+              : "Fluent across technical and professional contexts."}
+          </p>
+        </SkillFlipCard>
       </div>
-
-      <SkillFlipCard
-        title={lang === "fr" ? "Compétences en digital" : "Digital Marketing"}
-        subtitle={cardHint}
-        icon={
-          <Megaphone
-            className="h-full w-full fill-none stroke-current"
-            strokeWidth={1.75}
-          />
-        }
-        className={cn(
-          isEnlarged
-            ? "min-h-[205px] sm:min-h-[225px] lg:min-h-[245px] xl:min-h-[260px]"
-            : "min-h-[174px] sm:min-h-[198px] lg:min-h-[220px] xl:min-h-[240px] 2xl:min-h-[256px]",
-        )}
-      >
-        <p className="leading-relaxed text-neutral-700">
-          <span className="font-semibold text-neutral-950">
-            {lang === "fr"
-              ? "Marketing & Publicité : "
-              : "Marketing & Advertising: "}
-          </span>
-          {lang === "fr"
-            ? "Bonne gestion de campagnes marketing et création de contenu publicitaire."
-            : "Campaign management and creation of engaging promotional content."}
-        </p>
-      </SkillFlipCard>
-
-      <SkillFlipCard
-        title={lang === "fr" ? "Compétences en langues" : "Language Skills"}
-        subtitle={cardHint}
-        icon={
-          <Languages
-            className="h-full w-full fill-none stroke-current"
-            strokeWidth={1.75}
-          />
-        }
-        className={cn(
-          isEnlarged
-            ? "min-h-[205px] sm:min-h-[225px] lg:min-h-[245px] xl:min-h-[260px]"
-            : "min-h-[174px] sm:min-h-[198px] lg:min-h-[220px] xl:min-h-[240px] 2xl:min-h-[256px]",
-        )}
-      >
-        <p className="leading-relaxed text-neutral-700">
-          <span className="font-semibold text-neutral-950">
-            {lang === "fr"
-              ? "Anglais · Niveau B2–C1 : "
-              : "English · B2–C1 Level: "}
-          </span>
-          {lang === "fr"
-            ? "Bonne communication orale et écrite, aisance en contexte technique et professionnel."
-            : "Strong spoken and written fluency across technical and professional environments."}
-        </p>
-      </SkillFlipCard>
     </motion.div>
   );
 }
