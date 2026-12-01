@@ -304,6 +304,10 @@ async function startServer() {
       "Permissions-Policy",
       "camera=(), microphone=(), geolocation=()",
     );
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.resend.com;",
+    );
     next();
   });
 
@@ -510,7 +514,7 @@ async function startServer() {
   } else {
     const distDir = path.resolve(process.cwd(), "dist");
     app.use(express.static(distDir, { dotfiles: "deny" }));
-    app.get("*all", (_req: Request, res: Response) => {
+    app.get("*", (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, "index.html"));
     });
   }
