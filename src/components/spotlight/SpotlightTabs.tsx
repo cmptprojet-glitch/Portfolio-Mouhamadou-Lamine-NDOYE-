@@ -103,12 +103,12 @@ export function SpotlightTabs({
     }
   }, [visible, expanded, pauseDemo]);
 
-  // Automatically retract bottom filter bar after 5 seconds
+  // Automatically retract bottom filter bar after 8 seconds of inactivity
   useEffect(() => {
     if (!visible || !expanded || pauseDemo || hovered) return;
     const timer = window.setTimeout(() => {
       setExpanded(false);
-    }, 5000);
+    }, 8000);
     return () => window.clearTimeout(timer);
   }, [visible, expanded, pauseDemo, hovered, activityTick]);
 
@@ -155,9 +155,13 @@ export function SpotlightTabs({
         </div>
       </div>
 
-      {/* Bottom-right control: retract / deploy category filter block */}
+      {/* Bottom-right control: cleanly separated below the category bar */}
       {visible && (
-        <div className="pointer-events-none fixed bottom-5 right-5 z-30 flex items-center gap-2 sm:bottom-6 sm:right-8">
+        <div
+          className={`pointer-events-none fixed right-4 z-30 flex items-center gap-2 sm:right-8 ${
+            showCollapsedBlock ? "bottom-5 sm:bottom-6" : "bottom-2.5 sm:bottom-3"
+          }`}
+        >
           {showCollapsedBlock ? (
             <button
               type="button"
@@ -205,12 +209,10 @@ export function SpotlightTabs({
                   ? "Réduire la barre des catégories en bas à droite"
                   : "Minimize category bar to bottom right"
               }
-              className="pointer-events-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-neutral-900/12 bg-white/80 px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-[0_10px_28px_rgba(23,23,23,0.12)] backdrop-blur-xl transition-colors duration-200 hover:border-neutral-900/30 hover:bg-white hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff8660] dark:border-white/[0.12] dark:bg-black/70 dark:text-neutral-300 dark:shadow-[0_10px_28px_rgba(0,0,0,0.7)] dark:hover:border-white/25 dark:hover:bg-neutral-900/85 dark:hover:text-white"
+              className="pointer-events-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-neutral-900/12 bg-white/85 px-3 py-1.5 text-xs font-medium text-neutral-700 shadow-[0_10px_28px_rgba(23,23,23,0.12)] backdrop-blur-xl transition-colors duration-200 hover:border-neutral-900/30 hover:bg-white hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff8660] dark:border-white/[0.12] dark:bg-black/75 dark:text-neutral-300 dark:shadow-[0_10px_28px_rgba(0,0,0,0.7)] dark:hover:border-white/25 dark:hover:bg-neutral-900/90 dark:hover:text-white sm:min-h-[38px]"
             >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {lang === "fr" ? "Réduire" : "Hide"}
-              </span>
+              <span>{lang === "fr" ? "Réduire" : "Hide"}</span>
             </button>
           )}
         </div>

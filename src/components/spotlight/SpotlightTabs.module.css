@@ -114,7 +114,7 @@
 .stage {
   position: absolute;
   left: calc(50% - var(--stage) / 2);
-  bottom: calc(24px - 503 * var(--u));
+  bottom: calc(64px - 503 * var(--u));
   width: var(--stage);
   height: var(--stage);
   pointer-events: none;
@@ -130,6 +130,17 @@
   transform: scale(var(--scene-scale));
   visibility: hidden;
   pointer-events: none;
+}
+
+@media (max-width: 639px) {
+  .root {
+    --u: clamp(0.38px, calc((100vw - 24px) / 680), 0.56px);
+    --scene-scale: 1;
+  }
+
+  .stage {
+    bottom: calc(58px - 508 * var(--u));
+  }
 }
 
 .scene[data-ready] {

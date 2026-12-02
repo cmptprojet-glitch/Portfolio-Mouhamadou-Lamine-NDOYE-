@@ -207,7 +207,8 @@ export function StrobiIntro({ stage, selections, heroRef }: StrobiIntroProps) {
 
   React.useEffect(() => {
     let active = true;
-    fetch("/assets/aistudio/strobi.avatar_539d055f.json")
+    const baseUrl = import.meta.env.BASE_URL || "./";
+    fetch(`${baseUrl}assets/aistudio/strobi.avatar_539d055f.json`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: StrobiAvatarSpec | null) => {
         if (active && data) {

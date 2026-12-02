@@ -66,6 +66,26 @@ interface IntroCue {
 }
 
 const DISAPPEAR_INTERVAL_SEC = 11.0;
+const PIP_TUTORIAL_DONE_KEY = "mln-projects-pip-tutorial-done";
+
+function hasDonePipTutorialSession(): boolean {
+  try {
+    return typeof window !== "undefined" &&
+      window.sessionStorage.getItem(PIP_TUTORIAL_DONE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPipTutorialDoneSession(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(PIP_TUTORIAL_DONE_KEY, "1");
+    }
+  } catch {
+    // Ignore storage access restrictions
+  }
+}
 
 const clamp = (v: number, min: number, max: number) =>
   Math.min(max, Math.max(min, v));
@@ -82,12 +102,12 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const INTRO_TEXTS = {
   fr: {
     welcome: "Bienvenue dans la salle des projets !",
-    demo: "Vous pouvez cliquer sur un projet et circuler dans la salle avec votre souris.",
+    demo: "Vous pouvez cliquer ou toucher un projet et naviguer avec votre souris ou votre téléphone.",
     farewell: "Bonne recherche !",
   },
   en: {
     welcome: "Welcome to the projects gallery!",
-    demo: "Feel free to click any project and explore the 360° room with your mouse.",
+    demo: "Feel free to click or tap any project and explore the 360° room with your mouse or mobile touch.",
     farewell: "Enjoy exploring!",
   },
 } as const;
@@ -175,7 +195,7 @@ export function ExhibitionRoomPip({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pipRigRef = useRef<HTMLDivElement>(null);
-  const hasPresentedOnceRef = useRef(false);
+  const hasPresentedOnceRef = useRef(hasDonePipTutorialSession());
   const skipIntroFnRef = useRef<(() => void) | null>(null);
 
   const [gestureState, setGestureState] = useState<{
@@ -216,6 +236,7 @@ export function ExhibitionRoomPip({
 
     if (reduceMotion) {
       hasPresentedOnceRef.current = true;
+      markPipTutorialDoneSession();
       spotlightOverrideRef.current.active = false;
       demoRotateVelRef.current = 0;
       setIntroCue(null);
@@ -373,10 +394,12 @@ export function ExhibitionRoomPip({
           canHitRef.current = true;
           setCanHit(true);
         }
+        hasPresentedOnceRef.current = true;
+        markPipTutorialDoneSession();
         setPhaseGesture("wave");
         setIntroCue({
           step: "welcome",
-          text: "Bienvenue dans la salle des projets !",
+          text: INTRO_TEXTS[lang].welcome,
         });
       } else if (nextPhase === "intro_demo") {
         const center = getStageCenter();
@@ -387,7 +410,7 @@ export function ExhibitionRoomPip({
         setPhaseGesture("happy");
         setIntroCue({
           step: "demo",
-          text: "Vous pouvez cliquer sur un projet et circuler dans la salle avec votre souris.",
+          text: INTRO_TEXTS[lang].demo,
         });
       } else if (nextPhase === "intro_farewell") {
         const center = getStageCenter();
@@ -399,11 +422,12 @@ export function ExhibitionRoomPip({
         setPhaseGesture("wave");
         setIntroCue({
           step: "farewell",
-          text: "Bonne recherche !",
+          text: INTRO_TEXTS[lang].farewell,
         });
       } else if (nextPhase === "dive") {
         // Release spotlights back to mouse cursor once farewell finishes
         hasPresentedOnceRef.current = true;
+        markPipTutorialDoneSession();
         spotlightOverrideRef.current.active = false;
         demoRotateVelRef.current = 0;
         setIntroCue(null);
@@ -526,6 +550,7 @@ export function ExhibitionRoomPip({
     skipIntroFnRef.current = () => {
       if (disposed) return;
       hasPresentedOnceRef.current = true;
+      markPipTutorialDoneSession();
       spotlightOverrideRef.current.active = false;
       demoRotateVelRef.current = 0;
       setIntroCue(null);

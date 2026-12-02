@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeft, ChevronRight, Download, X, ZoomIn } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { playFileTick, playFolderSound } from "../../lib/gallery-audio";
 import { useLanguage } from "../../lib/i18n";
 import { useTheme } from "../../lib/theme";
@@ -68,6 +68,8 @@ type FolderDocument = {
   imageSrc: string;
 };
 
+const ASSET_BASE = import.meta.env.BASE_URL || "./";
+
 const FOLDER_DOCUMENTS: readonly FolderDocument[] = [
   {
     id: "social-media-marketing",
@@ -75,7 +77,7 @@ const FOLDER_DOCUMENTS: readonly FolderDocument[] = [
     titleEn: "Social Media Marketing",
     issuer: "HubSpot Academy",
     validity: "Sept. 2026 – Oct. 2028",
-    imageSrc: "/assets/aistudio/certification_content_marketing_d2bf80a5.png",
+    imageSrc: `${ASSET_BASE}assets/aistudio/certification_content_marketing_d2bf80a5.png`,
   },
   {
     id: "digital-marketing",
@@ -83,7 +85,7 @@ const FOLDER_DOCUMENTS: readonly FolderDocument[] = [
     titleEn: "Digital Marketing",
     issuer: "HubSpot Academy",
     validity: "Sept. 2026 – Oct. 2028",
-    imageSrc: "/assets/aistudio/certification_marketing_digital_e832169f.png",
+    imageSrc: `${ASSET_BASE}assets/aistudio/certification_marketing_digital_e832169f.png`,
   },
 ];
 
@@ -134,6 +136,7 @@ const FolderComponent = ({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [carouselDirection, setCarouselDirection] = useState<1 | -1>(1);
+  const [zoomLevel, setZoomLevel] = useState(1);
   const rawUid = useId();
   const uid = rawUid.replace(/:/g, "");
   const flapFilterId = `filter0_i_flap_${uid}`;
@@ -141,8 +144,13 @@ const FolderComponent = ({
   const activeDocument =
     activeIndex !== null ? FOLDER_DOCUMENTS[activeIndex] ?? null : null;
 
+  useEffect(() => {
+    setZoomLevel(1);
+  }, [activeIndex]);
+
   const goToPrevious = React.useCallback(() => {
     playFileTick();
+    setZoomLevel(1);
     setCarouselDirection(-1);
     setActiveIndex((prev) =>
       prev === null
@@ -153,6 +161,7 @@ const FolderComponent = ({
 
   const goToNext = React.useCallback(() => {
     playFileTick();
+    setZoomLevel(1);
     setCarouselDirection(1);
     setActiveIndex((prev) =>
       prev === null ? 0 : (prev + 1) % FOLDER_DOCUMENTS.length,
@@ -486,7 +495,38 @@ const FolderComponent = ({
                         {activeDocument.issuer} • {activeDocument.validity}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setZoomLevel((z) => Math.max(1, +(z - 0.5).toFixed(2)))}
+                        disabled={zoomLevel <= 1}
+                        title={lang === "fr" ? "Dézoomer" : "Zoom out"}
+                        aria-label={lang === "fr" ? "Dézoomer" : "Zoom out"}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-900/15 bg-neutral-900/5 text-neutral-700 transition-colors hover:bg-neutral-900/10 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/15 dark:hover:text-white"
+                      >
+                        <ZoomOut className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setZoomLevel((z) => Math.min(3, +(z + 0.5).toFixed(2)))}
+                        disabled={zoomLevel >= 3}
+                        title={lang === "fr" ? "Zoomer" : "Zoom in"}
+                        aria-label={lang === "fr" ? "Zoomer" : "Zoom in"}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-900/15 bg-neutral-900/5 text-neutral-700 transition-colors hover:bg-neutral-900/10 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/15 dark:hover:text-white"
+                      >
+                        <ZoomIn className="h-4 w-4" />
+                      </button>
+                      {zoomLevel > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setZoomLevel(1)}
+                          title={lang === "fr" ? "Réinitialiser le zoom" : "Reset zoom"}
+                          aria-label={lang === "fr" ? "Réinitialiser le zoom" : "Reset zoom"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full border border-neutral-900/15 bg-neutral-900/5 text-neutral-700 transition-colors hover:bg-neutral-900/10 hover:text-neutral-950 dark:border-white/15 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/15 dark:hover:text-white"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                       <a
                         href={activeDocument.imageSrc}
                         download={`${activeDocument.id}.png`}
@@ -517,23 +557,40 @@ const FolderComponent = ({
                     </div>
                   </div>
 
-                  <div className="relative overflow-hidden rounded-xl border border-neutral-900/10 bg-white dark:border-transparent">
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.img
-                        key={activeDocument.id}
-                        src={activeDocument.imageSrc}
-                        alt={
-                          lang === "fr"
-                            ? activeDocument.titleFr
-                            : activeDocument.titleEn
-                        }
-                        initial={{ opacity: 0, x: carouselDirection * 28 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: carouselDirection * -28 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-auto max-h-[72vh] w-full object-contain select-none"
-                      />
-                    </AnimatePresence>
+                  <div className="relative overflow-hidden rounded-xl border border-neutral-900/10 bg-white dark:border-white/10 dark:bg-neutral-900">
+                    <div
+                      className={cn(
+                        "max-h-[72vh] w-full",
+                        zoomLevel > 1 ? "overflow-auto" : "overflow-hidden",
+                      )}
+                    >
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.img
+                          key={activeDocument.id}
+                          src={activeDocument.imageSrc}
+                          alt={
+                            lang === "fr"
+                              ? activeDocument.titleFr
+                              : activeDocument.titleEn
+                          }
+                          initial={{ opacity: 0, x: carouselDirection * 28 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: carouselDirection * -28 }}
+                          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                          onClick={() =>
+                            setZoomLevel((z) => (z > 1 ? 1 : 2))
+                          }
+                          style={{
+                            width: `${zoomLevel * 100}%`,
+                            maxWidth: "none",
+                          }}
+                          className={cn(
+                            "mx-auto block h-auto max-h-[72vh] object-contain select-none transition-[width] duration-200",
+                            zoomLevel > 1 ? "max-h-none cursor-zoom-out" : "w-full cursor-zoom-in",
+                          )}
+                        />
+                      </AnimatePresence>
+                    </div>
 
                     {FOLDER_DOCUMENTS.length > 1 && (
                       <>
@@ -672,7 +729,7 @@ const DocumentCard = ({
           className="h-full w-full object-contain"
         />
         {isOpen && (
-          <div className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100">
+          <div className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white opacity-90 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
             <ZoomIn className="h-3 w-3" />
           </div>
         )}

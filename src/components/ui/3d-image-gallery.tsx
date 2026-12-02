@@ -470,6 +470,11 @@ function CssPanoramicViewport({
     lastY: number;
     moved: boolean;
   } | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ dist: number; wasPinch: boolean }>({
+    dist: 0,
+    wasPinch: false,
+  });
   const wasDragRef = useRef(false);
 
   const sphereRadiusPx = Math.max(460, Math.min(720, size.width * 0.62));
@@ -602,7 +607,21 @@ function CssPanoramicViewport({
       onPointerDown={(e) => {
         if (!active || selectedCard) return;
         e.currentTarget.setPointerCapture(e.pointerId);
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         velRef.current = { yaw: 0, pitch: 0 };
+
+        if (activePointersRef.current.size >= 2) {
+          const pts = Array.from(activePointersRef.current.values());
+          pinchRef.current = {
+            dist: Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y),
+            wasPinch: true,
+          };
+          dragRef.current = null;
+          wasDragRef.current = true;
+          return;
+        }
+
+        pinchRef.current.wasPinch = false;
         dragRef.current = {
           pointerId: e.pointerId,
           startX: e.clientX,
@@ -613,6 +632,27 @@ function CssPanoramicViewport({
         };
       }}
       onPointerMove={(e) => {
+        if (activePointersRef.current.has(e.pointerId)) {
+          activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (activePointersRef.current.size >= 2) {
+          const pts = Array.from(activePointersRef.current.values());
+          const nextDist = Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+          if (pinchRef.current.dist > 8 && nextDist > 8) {
+            const ratio = pinchRef.current.dist / nextDist;
+            targetViewRef.current.fov = THREE.MathUtils.clamp(
+              targetViewRef.current.fov * ratio,
+              22,
+              76,
+            );
+          }
+          pinchRef.current.dist = nextDist;
+          pinchRef.current.wasPinch = true;
+          wasDragRef.current = true;
+          return;
+        }
+
         const drag = dragRef.current;
         if (!drag || drag.pointerId !== e.pointerId) return;
         const dx = e.clientX - drag.lastX;
@@ -638,12 +678,29 @@ function CssPanoramicViewport({
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
           e.currentTarget.releasePointerCapture(e.pointerId);
         }
-        wasDragRef.current = Boolean(dragRef.current?.moved);
-        dragRef.current = null;
+        activePointersRef.current.delete(e.pointerId);
+        if (activePointersRef.current.size < 2) {
+          pinchRef.current.dist = 0;
+        }
+        if (activePointersRef.current.size === 0) {
+          wasDragRef.current = Boolean(dragRef.current?.moved || pinchRef.current.wasPinch);
+          dragRef.current = null;
+          pinchRef.current.wasPinch = false;
+        } else {
+          dragRef.current = null;
+          wasDragRef.current = true;
+        }
       }}
-      onPointerCancel={() => {
-        wasDragRef.current = false;
-        dragRef.current = null;
+      onPointerCancel={(e) => {
+        activePointersRef.current.delete(e.pointerId);
+        if (activePointersRef.current.size < 2) {
+          pinchRef.current.dist = 0;
+        }
+        if (activePointersRef.current.size === 0) {
+          wasDragRef.current = false;
+          dragRef.current = null;
+          pinchRef.current.wasPinch = false;
+        }
       }}
       onWheel={(e) => {
         if (!active || selectedCard) return;
@@ -1318,6 +1375,15 @@ function StellarGalaxyViewport({
     let pointerDownPos: { x: number; y: number } | null = null;
     let targetFov = defaultFov;
     let lastCursorStyle = "grab";
+    const activeTouchPointers = new Map<number, { x: number; y: number }>();
+    let prevPinchDistance: number | null = null;
+    let wasMultiTouchPinch = false;
+
+    const getPinchDistance = (): number | null => {
+      if (activeTouchPointers.size < 2) return null;
+      const pts = Array.from(activeTouchPointers.values());
+      return Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
+    };
 
     const setCanvasCursor = (next: string) => {
       if (lastCursorStyle !== next) {
@@ -1342,11 +1408,74 @@ function StellarGalaxyViewport({
       return typeof idx === "number" ? idx : null;
     };
 
+    // Capture-phase multi-touch handler intercepts 2-finger pinch before OrbitControls
+    const handleCapturePointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      if (!activeRef.current || selectedCardRef.current) return;
+      activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchPointers.size >= 2) {
+        controls.enabled = false;
+        wasMultiTouchPinch = true;
+        pointerDownPos = null;
+        prevPinchDistance = getPinchDistance();
+        e.stopPropagation();
+      }
+    };
+
+    const handleCapturePointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      if (!activeTouchPointers.has(e.pointerId)) return;
+      activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouchPointers.size >= 2) {
+        e.stopPropagation();
+        const nextDist = getPinchDistance();
+        if (
+          prevPinchDistance !== null &&
+          nextDist !== null &&
+          prevPinchDistance > 8 &&
+          nextDist > 8
+        ) {
+          const ratio = prevPinchDistance / nextDist;
+          targetFov = THREE.MathUtils.clamp(targetFov * ratio, 18, 78);
+        }
+        prevPinchDistance = nextDist;
+      }
+    };
+
+    const handleCapturePointerEnd = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      activeTouchPointers.delete(e.pointerId);
+      if (activeTouchPointers.size < 2) {
+        prevPinchDistance = null;
+      }
+      if (activeTouchPointers.size === 0) {
+        controls.enabled = true;
+        if (wasMultiTouchPinch) {
+          pointerDownPos = null;
+          window.setTimeout(() => {
+            wasMultiTouchPinch = false;
+          }, 0);
+        }
+      }
+    };
+
+    const handlePreventTouchZoom = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        e.preventDefault();
+      }
+    };
+
+    const handleGesturePrevent = (e: Event) => {
+      e.preventDefault();
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
+      if (activeTouchPointers.size >= 2) return;
       updatePointerFromEvent(e);
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (activeTouchPointers.size >= 2 || wasMultiTouchPinch) return;
       syncCanvasBounds();
       updatePointerFromEvent(e);
       pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -1356,6 +1485,10 @@ function StellarGalaxyViewport({
     };
 
     const handlePointerUp = (e: PointerEvent) => {
+      if (wasMultiTouchPinch || activeTouchPointers.size > 0) {
+        pointerDownPos = null;
+        return;
+      }
       updatePointerFromEvent(e);
       const start = pointerDownPos;
       pointerDownPos = null;
@@ -1397,6 +1530,27 @@ function StellarGalaxyViewport({
     };
 
     renderer.domElement.style.cursor = "grab";
+    renderer.domElement.addEventListener("pointerdown", handleCapturePointerDown, {
+      capture: true,
+    });
+    renderer.domElement.addEventListener("pointermove", handleCapturePointerMove, {
+      capture: true,
+    });
+    window.addEventListener("pointerup", handleCapturePointerEnd, {
+      capture: true,
+    });
+    window.addEventListener("pointercancel", handleCapturePointerEnd, {
+      capture: true,
+    });
+    renderer.domElement.addEventListener("touchmove", handlePreventTouchZoom, {
+      passive: false,
+    });
+    renderer.domElement.addEventListener("gesturestart", handleGesturePrevent, {
+      passive: false,
+    });
+    renderer.domElement.addEventListener("gesturechange", handleGesturePrevent, {
+      passive: false,
+    });
     renderer.domElement.addEventListener("pointermove", handlePointerMove, {
       passive: true,
     });
@@ -1770,6 +1924,21 @@ function StellarGalaxyViewport({
         "webglcontextlost",
         handleContextLost,
       );
+      renderer.domElement.removeEventListener("pointerdown", handleCapturePointerDown, {
+        capture: true,
+      });
+      renderer.domElement.removeEventListener("pointermove", handleCapturePointerMove, {
+        capture: true,
+      });
+      window.removeEventListener("pointerup", handleCapturePointerEnd, {
+        capture: true,
+      });
+      window.removeEventListener("pointercancel", handleCapturePointerEnd, {
+        capture: true,
+      });
+      renderer.domElement.removeEventListener("touchmove", handlePreventTouchZoom);
+      renderer.domElement.removeEventListener("gesturestart", handleGesturePrevent);
+      renderer.domElement.removeEventListener("gesturechange", handleGesturePrevent);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
       renderer.domElement.removeEventListener("pointerup", handlePointerUp);

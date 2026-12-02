@@ -19,6 +19,12 @@ import { FolderCard } from "./components/ui/folder-card";
 import type { PipGesture } from "./components/ui/pip-gestures";
 import { PipHands, PipRobot } from "./components/ui/pip-robot";
 import { SidebarNav } from "./components/ui/sidebar-nav";
+import {
+  parseSkillSlug,
+  SKILL_ROUTE_PREFIX,
+  SkillDetailView,
+  type SkillCategorySlug,
+} from "./components/ui/skill-detail-view";
 import { StrobiIntro, type IntroStage } from "./components/ui/strobi-intro";
 import { AsciiDissolveTransition } from "./components/ui/transition-ascii-dissolve";
 import { TypingText, TypingTextCursor } from "./components/ui/typing-text";
@@ -219,7 +225,7 @@ const LABEL_LINGER_MS = 1400;
 const OPEN_CLIP = "inset(0px 0px 0px 0px round 0px)";
 const FALLBACK_CLOSED_CLIP = "inset(calc(50% - 25px) calc(50% - 110px) round 30px)";
 
-type PageKey = "home" | "about" | "projects" | "contact";
+type PageKey = "home" | "about" | "projects" | "contact" | "skill-detail";
 
 type ButtonBox = {
   top: number;
@@ -255,10 +261,14 @@ function measureButtonGeometry(
   };
 }
 
-function normalizeRoute(id: string): "" | "qui-suis-je" | "projets" | "contact" {
+function normalizeRoute(
+  id: string,
+): "" | "qui-suis-je" | "projets" | "contact" | `${typeof SKILL_ROUTE_PREFIX}${SkillCategorySlug}` {
   if (id === "a-propos" || id === "qui-suis-je") return "qui-suis-je";
   if (id === "projets") return "projets";
   if (id === "contact") return "contact";
+  const skillSlug = parseSkillSlug(id);
+  if (skillSlug) return `${SKILL_ROUTE_PREFIX}${skillSlug}`;
   return "";
 }
 
@@ -293,26 +303,31 @@ export default function App() {
     return window.location.hash.replace("#", "");
   });
   const [previousRoute, setPreviousRoute] = React.useState<
-    "" | "qui-suis-je" | "projets" | "contact" | null
+    ReturnType<typeof normalizeRoute> | null
   >(null);
 
+  const skillDetailSlug = parseSkillSlug(route);
   const isAboutPage = route === "qui-suis-je" || route === "a-propos";
   const isProjectsPage = route === "projets";
   const isContactPage = route === "contact";
-  const currentPage: PageKey = isContactPage
-    ? "contact"
-    : isProjectsPage
-      ? "projects"
-      : isAboutPage
-        ? "about"
-        : "home";
+  const isSkillDetailPage = skillDetailSlug !== null;
+  const currentPage: PageKey = isSkillDetailPage
+    ? "skill-detail"
+    : isContactPage
+      ? "contact"
+      : isProjectsPage
+        ? "projects"
+        : isAboutPage
+          ? "about"
+          : "home";
 
   const [introStage, setIntroStage] = React.useState<IntroStage>(() => {
-    if (isAboutPage || isProjectsPage || isContactPage || reduceMotion) return "done";
+    if (isAboutPage || isProjectsPage || isContactPage || isSkillDetailPage || reduceMotion)
+      return "done";
     return "blackout";
   });
   const [bgVisible, setBgVisible] = React.useState<boolean>(() =>
-    isAboutPage || isProjectsPage || isContactPage || reduceMotion,
+    isAboutPage || isProjectsPage || isContactPage || isSkillDetailPage || reduceMotion,
   );
   const introTimersRef = React.useRef<number[]>([]);
 
@@ -324,6 +339,11 @@ export default function App() {
   const [projectsCrossfade, setProjectsCrossfade] = React.useState<boolean>(false);
   const [contactMounted, setContactMounted] = React.useState<boolean>(isContactPage);
   const [contactOpen, setContactOpen] = React.useState<boolean>(isContactPage);
+  const [skillDetailMounted, setSkillDetailMounted] = React.useState<boolean>(isSkillDetailPage);
+  const [skillDetailOpen, setSkillDetailOpen] = React.useState<boolean>(isSkillDetailPage);
+  const [activeSkillSlug, setActiveSkillSlug] = React.useState<SkillCategorySlug>(
+    skillDetailSlug ?? "technique",
+  );
   const [homeMounted, setHomeMounted] = React.useState<boolean>(
     currentPage === "home",
   );
@@ -351,12 +371,23 @@ export default function App() {
   const [aboutBtnHovered, setAboutBtnHovered] = React.useState(false);
   const [homePipGesture, setHomePipGesture] = React.useState<PipGesture>("idle");
   const [homePipDelivered, setHomePipDelivered] = React.useState<boolean>(
-    () => isAboutPage || isProjectsPage || isContactPage || reduceMotion,
+    () =>
+      isAboutPage ||
+      isProjectsPage ||
+      isContactPage ||
+      isSkillDetailPage ||
+      reduceMotion,
   );
   const progressRef = React.useRef<number>(0);
   const lastTriggerAtRef = React.useRef<number>(0);
   const touchStartYRef = React.useRef<number | null>(null);
   const prevPageRef = React.useRef<PageKey>(currentPage);
+
+  React.useEffect(() => {
+    if (skillDetailSlug) {
+      setActiveSkillSlug(skillDetailSlug);
+    }
+  }, [skillDetailSlug]);
 
   React.useEffect(() => {
     const syncRoute = () => {
@@ -371,7 +402,13 @@ export default function App() {
   }, []);
 
   React.useEffect(() => {
-    if (reduceMotion || isAboutPage || isProjectsPage || isContactPage) {
+    if (
+      reduceMotion ||
+      isAboutPage ||
+      isProjectsPage ||
+      isContactPage ||
+      isSkillDetailPage
+    ) {
       introTimersRef.current.forEach((id) => window.clearTimeout(id));
       introTimersRef.current = [];
       setIntroStage("done");
@@ -393,7 +430,7 @@ export default function App() {
     };
     // Only schedule initial opening sequence once on mount when starting at blackout
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduceMotion, isAboutPage, isProjectsPage, isContactPage]);
+  }, [reduceMotion, isAboutPage, isProjectsPage, isContactPage, isSkillDetailPage]);
 
   const handleNameTyped = React.useCallback(() => {
     setIntroStage((current) => {
@@ -501,6 +538,8 @@ export default function App() {
       );
       setContactMounted(currentPage === "contact");
       setContactOpen(currentPage === "contact");
+      setSkillDetailMounted(currentPage === "skill-detail");
+      setSkillDetailOpen(currentPage === "skill-detail");
       setHomeMounted(currentPage === "home");
       setHomeVisible(currentPage === "home");
       setLingeringBox(null);
@@ -525,6 +564,39 @@ export default function App() {
     setLingerProjectsFadeOut(false);
     setRetractingPage(null);
 
+    if (currentPage === "skill-detail") {
+      setHomeCrossfade(false);
+      setAboutCrossfade(false);
+      setProjectsCrossfade(false);
+      setSkillDetailMounted(true);
+      setSkillDetailOpen(false);
+
+      let raf1 = 0;
+      let raf2 = 0;
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setSkillDetailOpen(true);
+        });
+      });
+
+      const unmountBehindTimer = setTimeout(() => {
+        setAboutOpen(false);
+        setAboutMounted(false);
+        setProjectsOpen(false);
+        setProjectsMounted(false);
+        setContactOpen(false);
+        setContactMounted(false);
+        setHomeVisible(false);
+        setHomeMounted(false);
+      }, CROSSFADE_MS);
+
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+        clearTimeout(unmountBehindTimer);
+      };
+    }
+
     if (currentPage === "contact") {
       setHomeCrossfade(false);
       setAboutCrossfade(false);
@@ -545,6 +617,8 @@ export default function App() {
         setAboutMounted(false);
         setProjectsOpen(false);
         setProjectsMounted(false);
+        setSkillDetailOpen(false);
+        setSkillDetailMounted(false);
         setHomeVisible(false);
         setHomeMounted(false);
       }, CROSSFADE_MS);
@@ -628,6 +702,8 @@ export default function App() {
         setAboutMounted(false);
         setContactOpen(false);
         setContactMounted(false);
+        setSkillDetailOpen(false);
+        setSkillDetailMounted(false);
         setHomeVisible(false);
         setHomeMounted(false);
         setProjectsCrossfade(false);
@@ -642,6 +718,43 @@ export default function App() {
 
     if (currentPage === "about") {
       setHomeCrossfade(false);
+
+      if (prevPage === "skill-detail") {
+        setAboutSection(1);
+        progressRef.current = 1;
+        setAboutScrollProgress(1);
+        setPortalClip(OPEN_CLIP);
+        setAboutCrossfade(true);
+        setProjectsCrossfade(false);
+        setAboutMounted(true);
+        setAboutOpen(false);
+
+        let raf1 = 0;
+        let raf2 = 0;
+        raf1 = requestAnimationFrame(() => {
+          raf2 = requestAnimationFrame(() => {
+            setAboutOpen(true);
+          });
+        });
+
+        const unmountBehindTimer = setTimeout(() => {
+          setSkillDetailOpen(false);
+          setSkillDetailMounted(false);
+          setContactOpen(false);
+          setContactMounted(false);
+          setProjectsOpen(false);
+          setProjectsMounted(false);
+          setHomeVisible(false);
+          setHomeMounted(false);
+          setAboutCrossfade(false);
+        }, CROSSFADE_MS);
+
+        return () => {
+          cancelAnimationFrame(raf1);
+          cancelAnimationFrame(raf2);
+          clearTimeout(unmountBehindTimer);
+        };
+      }
 
       if (prevPage === "projects") {
         setAboutSection(1);
@@ -678,6 +791,8 @@ export default function App() {
           setRetractingPage(null);
           setContactOpen(false);
           setContactMounted(false);
+          setSkillDetailOpen(false);
+          setSkillDetailMounted(false);
         }, TRANSITION_MS);
 
         return () => {
@@ -762,6 +877,8 @@ export default function App() {
         setContactMounted(false);
         setProjectsOpen(false);
         setProjectsMounted(false);
+        setSkillDetailOpen(false);
+        setSkillDetailMounted(false);
         setAboutCrossfade(false);
       }, CROSSFADE_MS);
 
@@ -800,6 +917,8 @@ export default function App() {
         setProjectsMounted(false);
         setContactOpen(false);
         setContactMounted(false);
+        setSkillDetailOpen(false);
+        setSkillDetailMounted(false);
         setRetractingPage(null);
       }, TRANSITION_MS);
 
@@ -810,7 +929,7 @@ export default function App() {
       };
     }
 
-    // Smooth spatial crossfade into Home from About (Section 1), Projects, or Contact
+    // Smooth spatial crossfade into Home from About (Section 1), Projects, Contact, or Skill Detail
     setHomeCrossfade(true);
     setHomeMounted(true);
     setHomeVisible(false);
@@ -832,6 +951,8 @@ export default function App() {
       setProjectsCrossfade(false);
       setContactOpen(false);
       setContactMounted(false);
+      setSkillDetailOpen(false);
+      setSkillDetailMounted(false);
       setHomeCrossfade(false);
       setAboutSection(0);
       progressRef.current = 0;
@@ -939,7 +1060,11 @@ export default function App() {
     introStage === "done";
   const ctaVisible = introStage === "deliver" || introStage === "done";
   const chromeVisible =
-    introStage === "done" || isAboutPage || isProjectsPage || isContactPage;
+    introStage === "done" ||
+    isAboutPage ||
+    isProjectsPage ||
+    isContactPage ||
+    isSkillDetailPage;
 
   React.useEffect(() => {
     if (!homeMounted || reduceMotion) return;
@@ -996,7 +1121,7 @@ export default function App() {
   return (
     <div className="relative min-h-screen w-full bg-[#dcd7cc] text-neutral-950 transition-colors dark:bg-black dark:text-[#e5e5e5]">
       <SidebarNav
-        activeId={isAboutPage ? "qui-suis-je" : route}
+        activeId={isAboutPage || isSkillDetailPage ? "qui-suis-je" : route}
         onNavigate={navigateTo}
         visible={chromeVisible}
       />
@@ -1179,7 +1304,7 @@ export default function App() {
               onWheel={handleAboutWheel}
               onTouchStart={handleAboutTouchStart}
               onTouchEnd={handleAboutTouchEnd}
-              className="about-portal-mask relative h-full w-full overflow-hidden bg-[#dcd7cc] transition-colors dark:bg-black"
+              className="about-portal-mask relative h-full w-full overflow-hidden bg-[#dcd7cc] dark:bg-black"
               style={{ clipPath: portalClip }}
             >
               {aboutOpen &&
@@ -1302,7 +1427,7 @@ export default function App() {
                     <div
                       ref={aboutToScrollRef}
                       className={cn(
-                        "no-scrollbar mx-auto flex h-full w-full max-w-[min(96vw,116rem)] flex-col overflow-y-auto overflow-x-hidden px-5 pb-12 pt-20 sm:px-10 sm:pb-12 sm:pt-20 md:px-12 md:py-12 lg:px-16 xl:px-24",
+                        "no-scrollbar mx-auto flex h-full w-full max-w-[min(96vw,116rem)] flex-col overflow-y-auto overflow-x-hidden px-5 pb-24 pt-20 sm:px-10 sm:pb-20 sm:pt-20 md:px-12 md:py-12 lg:px-16 xl:px-24",
                         aboutOpen &&
                           aboutSection === 1 &&
                           aboutScrollProgress >= 0.92 &&
@@ -1316,7 +1441,7 @@ export default function App() {
                           : "Skills and certifications"
                       }
                     >
-                      <div className="my-auto flex w-full flex-col items-center justify-between gap-5 sm:gap-7 md:flex-row md:items-center md:gap-8">
+                      <div className="flex w-full flex-col items-center justify-between gap-12 sm:gap-14 md:my-auto md:flex-row md:items-center md:gap-8">
                         <AnimatePresence>
                           {aboutOpen &&
                             aboutSection === 1 &&
@@ -1325,7 +1450,7 @@ export default function App() {
                                 key="about-skills-wrap"
                                 className="flex w-full justify-center md:flex-1 md:max-w-[39rem] lg:max-w-[46rem] xl:max-w-[53rem] 2xl:max-w-[60rem] md:-translate-y-4"
                               >
-                                <AboutSkillsPanel />
+                                <AboutSkillsPanel onSelectDetail={navigateTo} />
                               </div>
                             )}
                         </AnimatePresence>
@@ -1347,7 +1472,7 @@ export default function App() {
                                   duration: reduceMotion ? 0 : 0.45,
                                   ease: [0.22, 1, 0.36, 1],
                                 }}
-                                className="pointer-events-auto flex shrink-0 origin-center scale-[0.85] flex-col items-center gap-4 pt-1 sm:scale-100 md:-translate-y-2 md:pt-0 md:pr-2 lg:pr-4"
+                                className="pointer-events-auto mt-10 flex shrink-0 flex-col items-center gap-6 pb-4 sm:mt-8 sm:gap-5 md:mt-0 md:-translate-y-2 md:pb-0 md:pr-2 lg:pr-4"
                               >
                                 <FolderCard
                                   color="white"
@@ -1393,7 +1518,7 @@ export default function App() {
             )}
           >
             <div
-              className="about-portal-mask relative h-full w-full overflow-hidden bg-[#dcd7cc] transition-colors dark:bg-black"
+              className="about-portal-mask relative h-full w-full overflow-hidden bg-[#dcd7cc] dark:bg-black"
               style={{ clipPath: projectsPortalClip }}
             >
               <StellarCardGallerySingle
@@ -1410,6 +1535,25 @@ export default function App() {
                 }
               />
             </div>
+          </section>
+        )}
+
+        {skillDetailMounted && (
+          <section
+            aria-label={lang === "fr" ? "Compétence en détail" : "Skill detail"}
+            className={cn(
+              "absolute inset-0 transition-[opacity,transform] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+              currentPage === "skill-detail" ? "z-[14]" : "z-[11]",
+              skillDetailOpen
+                ? "opacity-100 scale-100"
+                : "pointer-events-none opacity-0 scale-[0.985]",
+              currentPage !== "skill-detail" && "pointer-events-none",
+            )}
+          >
+            <SkillDetailView
+              slug={activeSkillSlug}
+              onBack={() => navigateTo("qui-suis-je")}
+            />
           </section>
         )}
 

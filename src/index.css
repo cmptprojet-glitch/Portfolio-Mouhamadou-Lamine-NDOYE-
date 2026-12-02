@@ -278,7 +278,9 @@ body,
     will-change: clip-path;
     transform: translateZ(0);
     backface-visibility: hidden;
-    transition: clip-path 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      clip-path 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.28s ease;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -509,13 +511,13 @@ body,
 
   /*
    * From Uiverse.io by D3OXY - https://uiverse.io/D3OXY/little-quail-42
-   * Crisp white surface in both modes with warm orange rim clarity matching .about-profile-card
+   * Crisp white surface in both modes with generous rounded silhouette & high-contrast ink
    */
   .uiverse-quail-card {
     --quail-bg: #ffffff;
     --quail-title: #171717;
     --quail-hint: #525252;
-    --quail-desc: #404040;
+    --quail-desc: #262626;
     --quail-icon: #ea580c;
     --quail-border: rgba(234, 88, 12, 0.44);
     --quail-shadow:
@@ -528,7 +530,7 @@ body,
     position: relative;
     width: 100%;
     background: var(--quail-bg);
-    border-radius: 12px;
+    border-radius: 28px;
     border: 1.5px solid var(--quail-border);
     display: flex;
     align-items: center;
@@ -549,7 +551,7 @@ body,
     --quail-bg: #ffffff;
     --quail-title: #0a0a0a;
     --quail-hint: #525252;
-    --quail-desc: #404040;
+    --quail-desc: #262626;
     --quail-icon: #ea580c;
     --quail-border: rgba(255, 134, 96, 0.62);
     --quail-shadow:
@@ -571,15 +573,15 @@ body,
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 16px;
+    padding: 18px;
     text-align: center;
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
   }
 
   .uiverse-quail-icon,
-  .uiverse-quail-card svg {
-    width: 46px;
-    height: 46px;
+  .uiverse-quail-icon > svg {
+    width: 44px;
+    height: 44px;
     color: var(--quail-icon);
     filter: none;
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), scale 0.5s cubic-bezier(0.22, 1, 0.36, 1);
@@ -602,9 +604,9 @@ body,
 
   @media (min-width: 1280px) {
     .uiverse-quail-icon,
-    .uiverse-quail-card svg {
-      width: 52px;
-      height: 52px;
+    .uiverse-quail-icon > svg {
+      width: 48px;
+      height: 48px;
     }
 
     .uiverse-quail-front-title {
@@ -614,8 +616,7 @@ body,
 
   .uiverse-quail-content {
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
     width: 100%;
     height: 100%;
     padding: 16px 18px;
@@ -623,7 +624,8 @@ body,
     background: var(--quail-bg);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: space-between;
+    gap: 8px;
     overflow-y: auto;
     transform: rotateX(-90deg);
     transform-origin: bottom;
@@ -632,13 +634,13 @@ body,
 
   @media (min-width: 640px) {
     .uiverse-quail-content {
-      padding: 20px 22px;
+      padding: 18px 20px;
     }
   }
 
   @media (hover: hover) {
     .uiverse-quail-card:hover {
-      transform: scale(1.025);
+      transform: scale(1.02);
       border-color: rgba(249, 115, 22, 0.9);
       box-shadow: var(--quail-shadow-hover);
     }
@@ -648,13 +650,13 @@ body,
     }
 
     .uiverse-quail-card:hover .uiverse-quail-front,
-    .uiverse-quail-card:hover svg {
+    .uiverse-quail-card:hover .uiverse-quail-icon > svg {
       scale: 0;
     }
   }
 
   .uiverse-quail-card-open {
-    transform: scale(1.025);
+    transform: scale(1.02);
     border-color: rgba(249, 115, 22, 0.9);
     box-shadow: var(--quail-shadow-hover);
   }
@@ -664,44 +666,48 @@ body,
   }
 
   .uiverse-quail-card-open .uiverse-quail-front,
-  .uiverse-quail-card-open svg {
+  .uiverse-quail-card-open .uiverse-quail-icon > svg {
     scale: 0;
   }
 
   .uiverse-quail-title {
     margin: 0;
-    font-size: calc(17px * min(var(--readable-scale, 1), 1.18));
+    font-size: calc(16px * min(var(--readable-scale, 1), 1.15));
     color: var(--quail-title);
     font-weight: 800;
     line-height: 1.22;
   }
 
   .uiverse-quail-description {
-    margin: 8px 0 0;
-    font-size: calc(13.5px * min(var(--readable-scale, 1), 1.22));
+    margin: 6px 0 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: calc(13px * min(var(--readable-scale, 1), 1.18));
     color: var(--quail-desc);
-    line-height: 1.46;
+    line-height: 1.44;
   }
 
   @media (min-width: 1280px) {
     .uiverse-quail-title {
-      font-size: calc(19.5px * min(var(--readable-scale, 1), 1.18));
+      font-size: calc(18px * min(var(--readable-scale, 1), 1.15));
     }
 
     .uiverse-quail-description {
-      margin: 10px 0 0;
-      font-size: calc(14.5px * min(var(--readable-scale, 1), 1.22));
-      line-height: 1.48;
+      margin: 8px 0 0;
+      font-size: calc(13.5px * min(var(--readable-scale, 1), 1.18));
+      line-height: 1.46;
     }
   }
 
   @media (min-width: 1536px) {
     .uiverse-quail-title {
-      font-size: calc(21px * min(var(--readable-scale, 1), 1.18));
+      font-size: calc(19.5px * min(var(--readable-scale, 1), 1.15));
     }
 
     .uiverse-quail-description {
-      font-size: calc(15px * min(var(--readable-scale, 1), 1.22));
+      font-size: calc(14px * min(var(--readable-scale, 1), 1.18));
     }
   }
 
@@ -1063,3 +1069,54 @@ body,
     box-shadow: 0 0 10px rgba(255, 134, 96, 0.9);
   }
 }
+
+@keyframes contact-retracted-glow-light {
+  0%,
+  100% {
+    border-color: rgba(234, 88, 12, 0.45);
+    box-shadow:
+      0 0 18px -2px rgba(234, 88, 12, 0.22),
+      0 22px 52px -16px rgba(23, 20, 14, 0.16);
+  }
+  50% {
+    border-color: rgba(234, 88, 12, 0.98);
+    box-shadow:
+      0 0 38px 4px rgba(234, 88, 12, 0.46),
+      0 0 0 4px rgba(234, 88, 12, 0.18),
+      0 22px 52px -16px rgba(23, 20, 14, 0.2);
+  }
+}
+
+@keyframes contact-retracted-glow-dark {
+  0%,
+  100% {
+    border-color: rgba(255, 134, 96, 0.45);
+    box-shadow:
+      0 0 20px -2px rgba(255, 134, 96, 0.24),
+      0 22px 52px -16px rgba(0, 0, 0, 0.85);
+  }
+  50% {
+    border-color: rgba(255, 134, 96, 1);
+    box-shadow:
+      0 0 44px 4px rgba(255, 134, 96, 0.56),
+      0 0 0 4px rgba(255, 134, 96, 0.22),
+      0 22px 52px -16px rgba(0, 0, 0, 0.9);
+  }
+}
+
+.contact-retracted-glow {
+  animation: contact-retracted-glow-light 2.1s ease-in-out infinite;
+}
+
+.dark .contact-retracted-glow {
+  animation: contact-retracted-glow-dark 2.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-retracted-glow,
+  .dark .contact-retracted-glow {
+    animation: none;
+    border-color: rgba(234, 88, 12, 0.85);
+  }
+}
+

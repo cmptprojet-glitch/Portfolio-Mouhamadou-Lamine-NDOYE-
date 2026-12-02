@@ -1151,7 +1151,12 @@ export function ContactView({
                 id="contact-form"
                 onSubmit={handleSubmit}
                 noValidate
-                className="relative z-10 flex flex-col rounded-[24px] border-[1.5px] border-[#ea580c]/55 bg-white/95 p-6 shadow-[0_0_36px_-8px_rgba(234,88,12,0.22),0_22px_52px_-16px_rgba(23,20,14,0.18)] backdrop-blur-xl transition-colors duration-300 hover:border-[#ea580c]/85 dark:border-[#FF8660]/55 dark:bg-[#0d0d0d]/95 dark:shadow-[0_0_38px_-6px_rgba(255,134,96,0.28),0_24px_56px_-15px_rgba(0,0,0,0.95)] sm:p-8"
+                className={cn(
+                  "relative z-10 flex flex-col rounded-[28px] border-[2px] bg-white/95 p-6 backdrop-blur-xl transition-all duration-500 hover:border-[#ea580c] dark:bg-[#0d0d0d]/95 dark:hover:border-[#FF8660] sm:p-8",
+                  !isFormOpen
+                    ? "contact-retracted-glow border-[#ea580c] dark:border-[#FF8660]"
+                    : "border-[#ea580c]/30 shadow-[0_22px_52px_-16px_rgba(23,20,14,0.16)] dark:border-[#FF8660]/30 dark:shadow-[0_22px_52px_-16px_rgba(0,0,0,0.85)]",
+                )}
               >
                 {/* Collapsible Accordion Header */}
                 <button
